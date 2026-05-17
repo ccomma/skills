@@ -274,6 +274,8 @@ Load [references/minimal-smoke-prompts.md](references/minimal-smoke-prompts.md) 
 
 Start with one narrow negative-boundary prompt, preferably `existing-plan-under-challenge` or `prototype-or-small-continuing-project`. If the first narrow prompt already proves the owner and first move clearly, stop. Escalate only when the narrow prompt stays ambiguous or the changed behavior touched broader routing or cadence.
 
+If routing and first move are already clear but the risk lives in midstream replan, phase boundary, completed-phase handling, or the relationship between planning truth and `CURRENT_HANDOFF.md`, load [references/pressure-tests.md](references/pressure-tests.md). Stop at minimal smoke when those deeper planning semantics are not in play.
+
 ## Branch Cases
 
 ### Midstream Replan
