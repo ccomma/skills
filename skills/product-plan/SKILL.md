@@ -1,6 +1,6 @@
 ---
 name: product-plan
-description: "Use when a product direction is clear enough to become a durable planning stack centered on a phase package, with aligned source-of-truth layers and execution-state handoff."
+description: "Use when a product direction is clear enough to become a durable planning stack centered on a phase package, or when the planning stack may be drifting and needs source-of-truth coherence repaired before execution continues."
 ---
 
 # Product Plan
@@ -9,9 +9,11 @@ description: "Use when a product direction is clear enough to become a durable p
 
 Turn a planning-ready product direction into a durable planning stack centered on the current or next phase package.
 
-Default first move: inspect the existing planning layers and current execution state, then decide whether the work is a cold start, a midstream replan, or a repair pass.
+Default first move: inspect the existing planning layers and current execution state, then decide whether the work is a cold start, a midstream replan, a review pass, or a planning coherence drift check.
 
 This skill owns the planning workflow that connects upstream direction to executable phase work. It keeps the current or next phase package aligned with `DESIGN.md`, roadmap, `CURRENT_HANDOFF.md`, and the phase-level source-of-truth artifacts so a future teammate or agent can continue without reconstructing the plan from scratch.
+
+It also owns planning coherence when those layers begin to drift: whether durable product judgment, roadmap sequencing, the current or next phase package, and current execution state still describe the same project rather than quietly pulling in different directions.
 
 Use this for serious, multi-phase work. For a prototype or one-off task, keep it light: a README and short handoff are enough.
 
@@ -43,6 +45,7 @@ Use when the user asks to:
 - turn a planning-ready product direction into durable planning artifacts for serious product or product-like engineering work
 - create or repair the planning layers around the current or next phase package, including `DESIGN.md`, roadmap, handoffs, PRDs, technical designs, test plans, implementation plans, and acceptance evidence
 - align source-of-truth ownership between durable planning artifacts and current execution state
+- diagnose or repair planning drift between `DESIGN.md`, roadmap, the current or next phase package, and `CURRENT_HANDOFF.md`
 - diagnose document responsibilities, loading flow, or ownership drift before authorizing planning-layer repair
 
 Do not use when the direction is still fuzzy and needs a `Product Brief`, when an existing plan needs to be challenged against docs or code before execution, or when the work is code execution, refactoring, debugging, verification, code review, feature brainstorming, direct plan grilling, or implementation planning. Hand off to the appropriate exploration, validation, or engineering workflow instead.
@@ -57,7 +60,7 @@ This workflow is phase-package-centered even when the surrounding stack is broad
 
 1. start from a planning-ready input
 2. inspect the existing planning layers and current execution state
-3. choose the mode: cold start, midstream replan, or repair-oriented review
+3. choose the mode: cold start, midstream replan, review mode, or planning coherence drift
 4. shape or repair the current or next phase package
 5. sync the surrounding source-of-truth layers without blurring their ownership
 
@@ -66,6 +69,7 @@ The planning modes below are branch cases inside that workflow, not separate pro
 - `cold start`: set up the initial durable document stack before implementation begins
 - `midstream replan`: incorporate a new direction, extension, or pivot into the existing document stack without silently promoting it into current execution state
 - `review mode`: inspect document responsibilities, loading flow, and ownership quality without defaulting to full rewrites
+- `planning coherence drift`: determine whether `DESIGN.md`, roadmap, phase package, and `CURRENT_HANDOFF.md` are still aligned, and whether the problem is phase-local drift or project-level steering drift
 
 Project sizing matters before document creation. A prototype, a small continuing repo, a serious multi-phase product, and a large multi-writer project should not receive the same document weight by default.
 
@@ -163,10 +167,17 @@ Confirm this is product-context work. If the user is asking for code execution, 
 Before applying the full stack, classify:
 
 1. project size and expected lifespan, so document weight does not outrun project weight
-2. whether this is cold start, midstream replan, or review mode
+2. whether this is cold start, midstream replan, review mode, or planning coherence drift
 3. where current execution state already lives, and whether it is aligned with the active or next phase package
 4. whether the existing document system is low quality, mixed quality, or already high quality
 5. whether the project needs an explicit language strategy for internal working docs versus public entry docs
+
+If multiple planning artifacts disagree, make the owner-level judgment before any local rewrite:
+
+1. which artifact is the durable planning truth for this question
+2. which artifact is only current execution state
+3. whether the mismatch is local phase doc drift or project-level steering drift
+4. whether the next move belongs here or in execution-readiness validation
 
 Do not assume every project needs the heavy serious-project stack. Use [references/project-sizing.md](references/project-sizing.md) before deciding default document weight. Use [references/existing-quality-assessment.md](references/existing-quality-assessment.md) before deciding whether to rewrite broadly or repair locally.
 
@@ -179,6 +190,13 @@ Before expanding into a full inventory, identify the phase-package boundary:
 1. what is the upstream planning input: `Product Brief`, accepted direction, or existing project state
 2. what currently owns execution state: usually `CURRENT_HANDOFF.md` plus the current phase handoff
 3. whether the current or next phase package already exists, or whether the first repair must establish it
+
+If `DESIGN.md`, roadmap, the phase package, and `CURRENT_HANDOFF.md` no longer agree, decide in that order whether:
+
+1. the durable planning truth has drifted
+2. the current execution state has drifted away from planning truth
+3. the change still belongs to the current phase
+4. the project has crossed into a project-level steering drift that must be repaired before execution continues
 
 Before creating or modifying any file, produce a visible inventory:
 
@@ -259,6 +277,10 @@ If a historical phase predates this structure, create a compact phase package wi
 ### 5. Hand Off To Validation Or Execution
 
 After the context architecture is clean, decide whether the plan should be challenged before execution. If terminology is still fuzzy, the owning docs disagree, the current phase boundary is uncertain, the technical design needs pressure-testing, or the code may contradict the docs, hand off first to a design validation workflow that grills the plan against the existing artifacts without mutating execution-state docs. If the plan is already coherent enough, hand off to the appropriate implementation workflow.
+
+Keep owner here when the planning truth itself is still unstable: `DESIGN.md`, roadmap, phase split, or `CURRENT_HANDOFF.md` disagree; the current execution state may be pulling the project away from durable judgment; or the next question is whether this work belongs to the current phase, a future phase, or a new phase.
+
+Hand off to `product-validate` only after the planning truth is coherent enough that the remaining question is whether an already-formed phase package, PRD, technical design, or roadmap slice is execution-ready.
 
 Ensure `CURRENT_HANDOFF.md`'s load order references the project's phase execution workflow so the agent knows what concrete steps to follow (create branch -> implement -> refactor -> test -> closeout -> merge). Do not turn this skill into a substitute for design validation, implementation planning, TDD, debugging, verification, or review.
 

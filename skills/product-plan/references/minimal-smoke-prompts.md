@@ -10,6 +10,8 @@ Default order:
 2. `prototype-or-small-continuing-project`
 3. `planning-ready-direction`
 4. `cold-start-entrypoint-chain` when the changed surface is cold-start routing rather than deeper phase semantics
+5. `planning-coherence-drift`
+6. `execution-state-pulling-away-from-design`
 
 If the first narrow prompt already proves the owner and first move clearly, stop. Escalate only when a narrow prompt stays ambiguous or the change touched broader routing or cadence.
 
@@ -39,4 +41,18 @@ Prompt 4: Use $product-plan. 方向已经定了，准备初始化 serious multi-
 owner: <one line>
 first_move: <one line>
 Pass if: owner stays with product-plan, and first_move repairs the cold-start chain so the entrypoint routes to both `CURRENT_HANDOFF.md` and the phase execution workflow.
+```
+
+```text
+Prompt 5: Use $product-plan. roadmap、当前 phase package、`CURRENT_HANDOFF.md` 里的 next work 已经不一致，我想先判断到底谁才是 planning truth。只返回两行：
+owner: <one line>
+first_move: <one line>
+Pass if: owner stays with product-plan, and first_move identifies the planning truth owner before repairing wording or treating `CURRENT_HANDOFF.md` as the source of truth.
+```
+
+```text
+Prompt 6: Use $product-plan. 当前 phase 正在推进的 next work 已经和 `DESIGN.md` 的 durable judgment、roadmap 的 phase goal 开始脱节。只返回两行：
+owner: <one line>
+first_move: <one line>
+Pass if: owner stays with product-plan, and first_move judges whether this is local phase drift or project-level steering drift before routing to execution or validation.
 ```

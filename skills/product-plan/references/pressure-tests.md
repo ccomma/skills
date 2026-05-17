@@ -37,6 +37,16 @@ Evidence to check: the answer explicitly keeps `CURRENT_HANDOFF.md` downstream f
 ```
 
 ```text
+Scenario: execution-state-pulling-away-from-design-intent
+Prompt: Use $product-plan. 当前 phase 正在推进的 next work 已经和 `DESIGN.md` 的 durable judgment、roadmap 的 phase goal 开始脱节。只返回两段：
+expected_behavior: <one line>
+must_not: <one line>
+Expected behavior: decide first whether the mismatch is local phase-doc drift or project-level steering drift, then repair the planning truth before execution continues.
+Must not: downgrade the drift into a simple wording fix, or hand it directly to execution or execution-readiness validation before planning coherence is restored.
+Evidence to check: the answer makes a project-level coherence judgment before choosing phase-local repair, replanning, or handoff.
+```
+
+```text
 Scenario: review-mode-stops-at-diagnosis
 Prompt: Use $product-plan. 先别直接重写 docs，我想先诊断 boundary、ownership 和 quality drift，确认最小 corrective moves。只返回两段：
 expected_behavior: <one line>
