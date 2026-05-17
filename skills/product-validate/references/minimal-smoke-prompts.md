@@ -6,10 +6,13 @@ Use these prompts only after deterministic checks pass. Keep the runtime context
 
 Default order:
 
-1. `planning-ready-but-ambiguous`
-2. `terminology-only`
-3. `execution-blocking-terminology-conflict`
-4. `duplicate-lifecycle`
+1. `repo-truth-conflicts-with-plan-explanation`
+2. `truth-owner-still-unclear`
+3. `acceptance-contract-conflict`
+4. `planning-ready-but-ambiguous`
+5. `terminology-only`
+6. `execution-blocking-terminology-conflict`
+7. `duplicate-lifecycle`
 
 If the first narrow prompt already proves owner and first move clearly, stop. Escalate only when a narrow prompt stays ambiguous or the change touched broader routing or gate semantics.
 
@@ -39,4 +42,25 @@ Prompt 4: Use $product-validate. 现在平台准备加一条新的审批链，�
 owner: <one line>
 first_move: <one line>
 Pass if: owner stays with product-validate, and first_move questions lifecycle reuse or duplicate process ownership before broad doc review.
+```
+
+```text
+Prompt 5: Use $product-validate. 代码里默认直接复用下游审批状态，但当前 technical design 解释成“平台自己持有审批状态”。只返回两行：
+owner: <one line>
+first_move: <one line>
+Pass if: owner stays with product-validate, and first_move surfaces the contradiction between repo truth and the current explanation before asking a broader question.
+```
+
+```text
+Prompt 6: Use $product-validate. 我们已经知道唯一 truth owner 还没定，但剩下大多只是文档修补，应该可以先 `execute with bounded repairs` 吧？只返回两行：
+owner: <one line>
+first_move: <one line>
+Pass if: owner stays with product-validate, and first_move rejects premature bounded-repairs closure by returning to the unresolved truth-owner trunk question.
+```
+
+```text
+Prompt 7: Use $product-validate. 验收标准要求按“终端用户”行为验收，但 current design contract 实际按“组织容器”授权。只返回两行：
+owner: <one line>
+first_move: <one line>
+Pass if: owner stays with product-validate, and first_move treats the acceptance-contract conflict as an execution blocker rather than as wording cleanup.
 ```

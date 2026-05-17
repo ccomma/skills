@@ -19,6 +19,8 @@ Start with the strongest unresolved `trunk question`, not a recap. If the repo c
 
 Drive toward `execution-readiness`: is the plan clear enough on actors, scope, contracts, acceptance intent, phase fit, ownership, lifecycle reuse, recovery, and activation timing that implementation can start without reopening product decisions.
 
+If the most dangerous new information is an evidence conflict, surface the contradiction before continuing. A valid first move may be `contradiction statement -> why it blocks execution-readiness -> next trunk question`, not only a question.
+
 Keep pressing the same branch until it resolves. Do not switch to summaries, side branches, or doc cleanups while the core model is still fuzzy.
 
 Write stable conclusions back to the artifact that owns them in small batches. Stop when the next correct move is clear: `execute`, `execute with bounded repairs`, `replan`, or stay `blocked by unresolved trunk question`.
@@ -51,15 +53,18 @@ Do not create or replace the plan from scratch. Do not update current execution-
 2. Find the first trunk question before giving any verdict:
    - pick the unresolved question that collapses the most uncertainty or exposes the most dangerous hidden assumption
    - prefer a counterfactual, scenario, timing-boundary, permission-boundary, version-boundary, ownership-boundary, or lifecycle-reuse question over a descriptive recap
+   - if repo truth, PRD, technical design, acceptance, roadmap, or current handoff already contradict each other, surface that contradiction explicitly before asking a wider question
    - if the repo already answers that question, inspect and move to the next unresolved trunk question
 
 3. Ask the next highest-leverage question:
    - phrase it as a real challenge, not a soft recap
+   - if a contradiction is already visible, state the contradiction first instead of burying it inside the question
    - why it matters
    - your recommended answer
    - what artifact would need to change if the answer lands differently
 
 4. After each answer or new repo evidence:
+   - if the new evidence conflicts with the current explanation, surface the conflict immediately before continuing the branch
    - test whether the trunk question is actually resolved or only verbally soothed
    - if it is still fuzzy, ask the next sharper follow-up on the same branch before moving sideways
    - prefer follow-ups about ownership, permissions, freezing, recovery, replay, versioning, activation timing, and lifecycle reuse when those semantics are still loose
@@ -101,6 +106,7 @@ Verdict rules:
 - `execute with bounded repairs`
   - only narrow repairs remain, such as wording, examples, acceptance coverage, or minor doc sync
   - those repairs do not change phase intent, core actor or scope, or the core contract being implemented
+  - this verdict is not allowed while truth owner, lifecycle reuse, activation timing, recovery, replay, versioning, acceptance contract, or execution-blocking terminology still remain unresolved
 
 - `replan`
   - the plan must redefine actors, scope, phase fit, ownership, architecture contract, or roadmap ordering
@@ -109,6 +115,7 @@ Verdict rules:
 - `blocked by unresolved trunk question`
   - current evidence is not yet strong enough for `execute` or `replan`
   - the next turn should keep attacking that same trunk question rather than broadening the review
+  - use this when execution-blocking contradiction is visible but the canonical resolution is not yet stable enough to write back
 
 </verdict-contract>
 
@@ -120,11 +127,13 @@ Verdict rules:
 - If the repo can answer the next question, inspect before asking.
 - One question per turn is the default interaction mode for non-trivial validation.
 - Prefer scenario-shaped and counterfactual questions when a trunk decision is still unresolved.
+- When evidence conflicts, surface the contradiction before broadening the discussion.
 - Do not switch to recap mode while the trunk decision is still fuzzy.
 - Tighten terminology when meaning changes, but route purely glossary work away instead of absorbing it.
 - Reuse existing downstream lifecycles when the plan does not need a second one.
 - Do not stop at the first coherent-sounding answer.
 - Do not use `execute with bounded repairs` as a catch-all. If the fix changes phase intent, core actor or scope, or the core contract, escalate to `replan`.
+- Do not give `execute` or `execute with bounded repairs` while truth owner, lifecycle reuse, activation timing, recovery, replay, versioning, or acceptance contract are still unresolved.
 - Do not create parallel truth; repair the source of truth.
 
 </rules>

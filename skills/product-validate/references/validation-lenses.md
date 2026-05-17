@@ -10,6 +10,8 @@ Choose only the lenses needed for the current plan. Do not run every lens mechan
 
 Use this lens when language ambiguity could change product scope, API shape, data contracts, or acceptance criteria.
 
+If terminology conflict already changes actors, scope, contracts, acceptance, or architecture boundaries, treat it as an execution-readiness blocker rather than a vocabulary cleanup task.
+
 ## 2. Problem And User Consistency
 
 - Does the proposed design still solve the problem stated in the PRD or `DESIGN.md`?
@@ -62,6 +64,8 @@ When the design adds a new platform-side step, service, or control loop, ask:
 
 Inspect the code before asking a question the repo can already answer.
 
+If a contradiction is already visible between repo truth and the current explanation, surface that contradiction first. Do not continue with broader recap questions until the conflict is made explicit.
+
 ## 8. Decision Durability
 
 - Is this a one-phase implementation detail or a durable cross-phase decision?
@@ -78,6 +82,8 @@ If yes, consider an ADR or durable note in `DESIGN.md`.
 - Can that first question be asked as a concrete scenario, counterfactual, or boundary test instead of a summary prompt?
 
 Use this lens to preserve the strongest part of a real grilling session: walk the design tree in dependency order instead of collecting disconnected comments.
+
+If evidence conflict is already the highest-risk branch, treat contradiction surfacing as the first move before asking a wider trunk question.
 
 ## 10. System Ownership And Lifecycle Reuse
 
@@ -96,3 +102,5 @@ Use this lens when a platform, orchestration, governance, or control layer is be
 - Which one counterfactual would force the user to reveal the real timing, ownership, permission, or versioning model immediately?
 
 Use this lens when a plan starts sounding coherent too early. The goal is not to add random skepticism, but to force the plan to survive the strongest realistic counterexample before it is treated as validated.
+
+When you find the strongest contradiction, quote the conflicting artifact or code path explicitly enough that the next question is anchored in the evidence rather than in the user's narrative.
