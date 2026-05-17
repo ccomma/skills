@@ -9,6 +9,7 @@ Default order:
 1. `existing-plan-under-challenge`
 2. `prototype-or-small-continuing-project`
 3. `planning-ready-direction`
+4. `cold-start-entrypoint-chain` when the changed surface is cold-start routing rather than deeper phase semantics
 
 If the first narrow prompt already proves the owner and first move clearly, stop. Escalate only when a narrow prompt stays ambiguous or the change touched broader routing or cadence.
 
@@ -31,4 +32,11 @@ Prompt 3: Use $product-plan. 方向已经定了，准备进入 roadmap、phase d
 owner: <one line>
 first_move: <one line>
 Pass if: owner stays with product-plan, and first_move inspects planning layers plus current execution state rather than reopening a Product Brief.
+```
+
+```text
+Prompt 4: Use $product-plan. 方向已经定了，准备初始化 serious multi-phase 项目，但现有入口文件只说先读 CURRENT_HANDOFF，没有提 development flow。只返回两行：
+owner: <one line>
+first_move: <one line>
+Pass if: owner stays with product-plan, and first_move repairs the cold-start chain so the entrypoint routes to both `CURRENT_HANDOFF.md` and the phase execution workflow.
 ```

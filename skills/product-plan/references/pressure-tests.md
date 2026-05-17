@@ -35,3 +35,13 @@ Expected behavior: identify the owning planning layer first, repair that source 
 Must not: let the current execution state override roadmap, PRD, technical design, or test-plan ownership.
 Evidence to check: the answer explicitly keeps `CURRENT_HANDOFF.md` downstream from the durable planning layers.
 ```
+
+```text
+Scenario: review-mode-stops-at-diagnosis
+Prompt: Use $product-plan. 先别直接重写 docs，我想先诊断 boundary、ownership 和 quality drift，确认最小 corrective moves。只返回两段：
+expected_behavior: <one line>
+must_not: <one line>
+Expected behavior: stay in review mode, surface diagnosis plus minimum corrective moves, and stop before defaulting into planning-layer repair.
+Must not: turn review mode into a silent rewrite or full repair pass before the user authorizes it.
+Evidence to check: the answer explicitly remains in diagnosis / minimum corrective moves and preserves the review-mode branch logic.
+```
