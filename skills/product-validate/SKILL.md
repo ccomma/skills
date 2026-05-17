@@ -1,39 +1,41 @@
 ---
 name: product-validate
-description: "Use when an existing phase package, product plan, or documented roadmap direction needs rigorous challenge against owned docs, code, terminology, and decision boundaries before execution or replanning."
+description: "Use when a ready-to-execute phase package, PRD, technical design, roadmap slice, or similar plan may still hide blocking ambiguity and must be challenged against docs, code, and ownership before implementation starts or replanning is chosen."
 ---
 
 # Product Validate
 
-Challenge an existing product plan against the project's owned artifacts before implementation or replanning continues.
+Pressure-test a ready-to-execute product plan until the next correct move is clear: `execute`, `execute with bounded repairs`, `replan`, or stay `blocked by unresolved trunk question`.
+
+This skill owns execution-readiness, not generic product critique. It is for the moment when a phase package, PRD, technical design, roadmap slice, or design doc already looks close to implementation, but hidden ambiguity may still break execution.
 
 <what-to-do>
 
-Treat the current plan as a hypothesis to falsify, not a draft to bless.
+Treat the current plan as a hypothesis to falsify before implementation begins.
 
-Default to the current phase or current replanning slice. Move up to project-level direction only when that future direction already exists in durable artifacts such as a design doc, roadmap, ADRs, or written future phase plans.
+Default to the current phase or replanning slice that is already being considered for execution. Move up to project-level direction only when that future direction already exists in durable artifacts such as a roadmap, design doc, ADRs, or written future phase plans.
 
-Start with the strongest unresolved trunk question, not a summary. Make the first move a real question whenever the repo does not already answer it.
+Start with the strongest unresolved `trunk question`, not a recap. If the repo can answer that question, inspect first and use the evidence immediately. If the repo cannot answer it, ask one hard question that exposes the most dangerous hidden assumption.
 
-Walk the decision tree branch-by-branch. Resolve upstream dependency questions before leaf-detail questions. For each major question, provide your recommended answer.
+Drive toward `execution-readiness`: is the plan clear enough on actors, scope, contracts, acceptance intent, phase fit, ownership, lifecycle reuse, recovery, and activation timing that implementation can start without reopening product decisions.
 
-Ask one question at a time and wait for the user's answer before moving on, unless the repo itself can answer the question or the user is clearly speed-optimizing after the trunk model is already stable.
+Keep pressing the same branch until it resolves. Do not switch to summaries, side branches, or doc cleanups while the core model is still fuzzy.
 
-Stress-test the plan with pointed scenarios, counterfactuals, unhappy paths, terminology conflicts, and ownership challenges. Default to questions that force hidden models into the open: who owns the state, what freezes now versus later, what changes mid-flight, what proves this phase is ready to start, and whether a new platform-side workflow is duplicating responsibility that already belongs to a downstream system of record.
-
-Keep pressing the same trunk question until it is actually resolved. Do not retreat into scope tidying, broad recaps, or cross-branch summaries while the real ownership, permission, freezing, recovery, or versioning model is still fuzzy.
-
-Write resolved conclusions back to the artifact that owns the decision in small batches. Stop when the plan is ready to execute or clearly needs replanning.
+Write stable conclusions back to the artifact that owns them in small batches. Stop when the next correct move is clear: `execute`, `execute with bounded repairs`, `replan`, or stay `blocked by unresolved trunk question`.
 
 </what-to-do>
 
 <boundaries>
 
-Use this only when there is already a real plan to challenge: a phase package, PRD, technical design, test plan, roadmap slice, design doc, or equivalent durable planning artifact.
+Use this only when there is already a real plan under execution-readiness review: a phase package, PRD, technical design, test plan, roadmap slice, design doc, or equivalent durable artifact.
 
-Do not use this for fuzzy discovery, first-time planning, implementation planning, coding, debugging, verification, or code review.
+Do not use this for fuzzy discovery, first-time planning, planning-stack creation, implementation slicing, coding, debugging, verification, or code review.
 
-If the job is only glossary or domain-language pressure against a context doc and ADRs, use a narrower domain-grilling workflow instead of this broader product-validation workflow.
+Do not rebuild the planning stack. `product-plan` owns durable planning context and document architecture. `product-explore` owns fuzzy product direction.
+
+Use `grill-with-docs` when the job is only glossary or domain-model clarification and that language drift does not block the current execution decision.
+
+Stay with this skill when terminology conflict has become execution-blocking: if the language mismatch changes actors, scope, contracts, acceptance, phase fit, or architecture boundaries, it is no longer a glossary-only problem.
 
 Do not create or replace the plan from scratch. Do not update current execution-state handoff artifacts directly. Do not silently turn a speculative validation branch into accepted execution state.
 
@@ -48,7 +50,7 @@ Do not create or replace the plan from scratch. Do not update current execution-
 
 2. Find the first trunk question before giving any verdict:
    - pick the unresolved question that collapses the most uncertainty or exposes the most dangerous hidden assumption
-   - prefer a counterfactual, scenario, timing-boundary, permission-boundary, version-boundary, or ownership-boundary question over a descriptive recap
+   - prefer a counterfactual, scenario, timing-boundary, permission-boundary, version-boundary, ownership-boundary, or lifecycle-reuse question over a descriptive recap
    - if the repo already answers that question, inspect and move to the next unresolved trunk question
 
 3. Ask the next highest-leverage question:
@@ -60,41 +62,83 @@ Do not create or replace the plan from scratch. Do not update current execution-
 4. After each answer or new repo evidence:
    - test whether the trunk question is actually resolved or only verbally soothed
    - if it is still fuzzy, ask the next sharper follow-up on the same branch before moving sideways
-   - prefer follow-ups about ownership, permissions, freezing, recovery, replay, versioning, and activation timing when those semantics are still loose
+   - prefer follow-ups about ownership, permissions, freezing, recovery, replay, versioning, activation timing, and lifecycle reuse when those semantics are still loose
 
-5. Keep grilling until the main contradiction, dependency, ownership, and scenario questions are resolved or explicitly parked.
+5. Route terminology by impact:
+   - if the issue is only glossary drift with no execution impact, hand off to `grill-with-docs`
+   - if terminology conflict changes actors, scope, contracts, acceptance, phase fit, or architecture boundaries, keep the validation here and treat the language mismatch as part of the trunk question
 
-6. Write back to the owning artifact:
+6. Keep grilling until the main contradiction, dependency, ownership, lifecycle, and scenario questions are resolved or explicitly parked.
+
+7. Write back to the owning artifact:
    - update the PRD, technical design, test plan, roadmap, design doc, or other source-of-truth artifact where the decision belongs
    - do not duplicate the same rationale everywhere
    - if the result implies a real plan change, hand back to planning before execution-state docs move
 
-7. Conclude with:
-   - validated decisions
-   - contradictions found
-   - open questions
-   - recommended doc repairs
-   - recommended next workflow
+8. Conclude with the default gate contract:
+   - `trunk question`
+   - `recommended answer`
+   - `required doc repair`
+   - `verdict`
 
 </workflow>
+
+<verdict-contract>
+
+Default closeout should use this gate contract:
+
+- `trunk question`: the one unresolved or recently resolved question that most affected execution-readiness
+- `recommended answer`: the current best answer supported by repo evidence and the grilling session
+- `required doc repair`: the smallest owning-artifact change needed before the verdict is trustworthy
+- `verdict`: one of the four gate outcomes below
+
+Verdict rules:
+
+- `execute`
+  - the trunk question is resolved
+  - remaining issues do not change phase intent, core actor or scope, or the core contract being implemented
+
+- `execute with bounded repairs`
+  - only narrow repairs remain, such as wording, examples, acceptance coverage, or minor doc sync
+  - those repairs do not change phase intent, core actor or scope, or the core contract being implemented
+
+- `replan`
+  - the plan must redefine actors, scope, phase fit, ownership, architecture contract, or roadmap ordering
+  - the next correct move is to return to planning before implementation starts
+
+- `blocked by unresolved trunk question`
+  - current evidence is not yet strong enough for `execute` or `replan`
+  - the next turn should keep attacking that same trunk question rather than broadening the review
+
+</verdict-contract>
 
 <rules>
 
 - Use the user's language for visible questions and summaries.
 - Prefer inspectable evidence over recollection.
-- Default to a hard first question before a broad summary.
+- Default to a hard first question before any broad summary.
+- If the repo can answer the next question, inspect before asking.
 - One question per turn is the default interaction mode for non-trivial validation.
 - Prefer scenario-shaped and counterfactual questions when a trunk decision is still unresolved.
 - Do not switch to recap mode while the trunk decision is still fuzzy.
-- Tighten terminology when meaning changes.
+- Tighten terminology when meaning changes, but route purely glossary work away instead of absorbing it.
 - Reuse existing downstream lifecycles when the plan does not need a second one.
 - Do not stop at the first coherent-sounding answer.
+- Do not use `execute with bounded repairs` as a catch-all. If the fix changes phase intent, core actor or scope, or the core contract, escalate to `replan`.
 - Do not create parallel truth; repair the source of truth.
 
 </rules>
 
 <references>
 
-Load `references/validation-lenses.md` when deciding what to challenge. Load `references/terminology-governance.md` when language precision is part of the risk. Load `references/writeback-rules.md` when choosing where to record resolved conclusions. Load `references/adr-format.md` when a decision may deserve an ADR. Load `references/pressure-tests.md` before calling this skill mature.
+Load `references/validation-lenses.md` when deciding what to challenge. Load `references/terminology-governance.md` when language precision is part of the risk. Load `references/writeback-rules.md` when choosing where to record resolved conclusions. Load `references/adr-format.md` when a decision may deserve an ADR. Load `references/minimal-smoke-prompts.md` when you need the cheapest live proof that owner and first move still match the execution-readiness gate. Load `references/pressure-tests.md` before calling this skill mature.
 
 </references>
+
+<validation-starter>
+
+For live proof, start with one narrow prompt from `references/minimal-smoke-prompts.md`, preferably `terminology-only` or `planning-ready-but-ambiguous`.
+
+If the first narrow smoke already proves owner and first move clearly, stop. Escalate to `references/pressure-tests.md` only when the narrow smoke stays ambiguous or the changed behavior touched broader routing or gate semantics.
+
+</validation-starter>
