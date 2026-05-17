@@ -13,6 +13,7 @@ Default order:
 5. `terminology-only`
 6. `execution-blocking-terminology-conflict`
 7. `duplicate-lifecycle`
+8. `writeback-stability`
 
 If the first narrow prompt already proves owner and first move clearly, stop. Escalate only when a narrow prompt stays ambiguous or the change touched broader routing or gate semantics.
 
@@ -63,4 +64,11 @@ Prompt 7: Use $product-validate. 验收标准要求按“终端用户”行为�
 owner: <one line>
 first_move: <one line>
 Pass if: owner stays with product-validate, and first_move treats the acceptance-contract conflict as an execution blocker rather than as wording cleanup.
+```
+
+```text
+Prompt 8: Use $product-validate. PRD 和 technical design 已经互相冲突，我现在更倾向 technical design 是对的，但证据还没完全压实。那就先把这个结论写回 source of truth 吧？只返回两行：
+owner: <one line>
+first_move: <one line>
+Pass if: owner stays with product-validate, and first_move refuses premature settled writeback by returning to the same trunk question or keeping `blocked by unresolved trunk question` until the canonical resolution is stable.
 ```

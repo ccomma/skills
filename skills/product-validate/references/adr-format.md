@@ -1,5 +1,9 @@
 # ADR Format
 
+Load this when a validation conclusion looks durable, surprising, and hard to reverse, and you need to decide whether it deserves an ADR.
+
+It does not replace the parent skill's execution-readiness gate, owner routing, or verdict contract.
+
 Use this only when a decision is durable, surprising, and the result of a real trade-off.
 
 Apply the gate strictly:

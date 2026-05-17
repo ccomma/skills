@@ -1,5 +1,9 @@
 # Terminology Governance
 
+Load this when language ambiguity is affecting product or engineering meaning and you need to tighten the canonical term.
+
+It does not replace the parent skill's execution-blocking owner judgment or gate verdict.
+
 Tighten language only when it changes product or engineering meaning.
 
 ## What To Challenge

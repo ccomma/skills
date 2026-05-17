@@ -1,5 +1,9 @@
 # Writeback Rules
 
+Load this when a validation conclusion is becoming stable enough to record and you need to decide where and when to write it back.
+
+It does not replace the parent skill's execution-readiness gate, stability judgment, or verdict contract.
+
 When a validation conclusion lands, record it in the artifact that owns the decision.
 
 Do not wait until the entire grilling session is over if several important conclusions are already stable. Write back in tight, coherent batches while the exact reasoning and wording are still fresh.

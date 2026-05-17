@@ -1,5 +1,9 @@
 # Validation Lenses
 
+Load this when you need to choose the smallest useful challenge lenses for the current plan instead of running every lens mechanically.
+
+It does not replace the parent skill's contradiction-first main path, owner routing, or verdict contract.
+
 Choose only the lenses needed for the current plan. Do not run every lens mechanically.
 
 ## 1. Terminology And Domain Model

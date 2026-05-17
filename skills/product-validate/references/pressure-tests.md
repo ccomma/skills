@@ -1,5 +1,9 @@
 # Pressure Tests
 
+Load this when deterministic checks and minimal smoke are no longer enough, and you need stronger proof for high-pressure validation behavior.
+
+It does not replace the parent skill's first-move, owner, or verdict rules; it pressure-tests them.
+
 Use this only after deterministic checks pass and after `minimal-smoke-prompts.md` no longer seems sufficient.
 
 Before calling this skill mature, verify at least these cases:
