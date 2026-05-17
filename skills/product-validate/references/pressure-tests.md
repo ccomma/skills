@@ -33,3 +33,5 @@ Before calling this skill mature, verify at least these cases:
 - a tempting new idea raised during grilling -> keep it as validation output or replanning input, not current execution state
 - a fuzzy future idea with no durable artifact yet -> route back to exploration or planning instead of stretching validation into speculation
 - a project with no `CONTEXT.md` -> still perform terminology and domain-model grilling without inventing a parallel glossary workflow
+
+If first-turn smoke and checklist-style pressure are already clean but the remaining risk is follow-up stability, escalate to `regression-tests.md` instead of stretching this file into a multi-turn script.

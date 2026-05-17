@@ -140,7 +140,7 @@ Verdict rules:
 
 <references>
 
-Load `references/validation-lenses.md` when deciding what to challenge. Load `references/terminology-governance.md` when language precision is part of the risk. Load `references/writeback-rules.md` when choosing where to record resolved conclusions. Load `references/adr-format.md` when a decision may deserve an ADR. Load `references/minimal-smoke-prompts.md` when you need the cheapest live proof that owner and first move still match the execution-readiness gate. Load `references/pressure-tests.md` before calling this skill mature.
+Load `references/validation-lenses.md` when deciding what to challenge. Load `references/terminology-governance.md` when language precision is part of the risk. Load `references/writeback-rules.md` when choosing where to record resolved conclusions. Load `references/adr-format.md` when a decision may deserve an ADR. Load `references/minimal-smoke-prompts.md` when you need the cheapest live proof that owner and first move still match the execution-readiness gate. Load `references/pressure-tests.md` before calling this skill mature. Load `references/regression-tests.md` only when first-turn smoke is already clean and the remaining risk is multi-turn anti-soothing stability.
 
 </references>
 
