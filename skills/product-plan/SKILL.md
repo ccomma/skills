@@ -21,6 +21,27 @@ This skill prepares durable planning artifacts. It does not replace product expl
 
 The goal is not document completeness for its own sake. The goal is to keep planning-ready direction, phase execution state, and durable source-of-truth layers in the right places so the delivery path stays understandable across sessions, runtimes, and future maintainers.
 
+## Consumption Guardrails
+
+Default to a low-cost review path first.
+
+Before broad document loading, do a minimal classification pass to decide whether the task actually requires a high-cost cross-layer audit.
+
+Trigger a high-cost warning only on strong signals such as:
+
+- the user explicitly asks for full-project analysis, all-doc scanning, whole-doc-tree audit, or full replanning of the project
+- the task itself requires cross-layer coherence checks across artifacts such as `DESIGN.md`, roadmap, `CURRENT_HANDOFF.md`, and the phase package
+- reliable judgment would require scanning multiple phases, historical docs, or several `docs/` subdirectories rather than the minimal truth chain
+- the minimal context already exposes a cross-layer contradiction that cannot be judged reliably without broader inspection
+
+Do not trigger a high-cost warning for weaker signals such as ordinary phase repair, local ownership drift, or a generic "is this plan reasonable?" request that still appears answerable from the minimal truth chain.
+
+When a high-cost warning is warranted, recommend the low-cost path first: explain that a full audit will likely consume substantially more tokens, then offer to start with the minimal truth chain and escalate only if it proves insufficient.
+
+In low-cost mode, read only the runtime entrypoint, `CURRENT_HANDOFF.md`, the current phase handoff, `DEVELOPMENT_FLOW.md`, and the smallest owning layer needed for the question. Small additions are allowed when confirming one concrete drift point, including one adjacent owning doc, a narrow directory inventory, or `git status`.
+
+Do not silently upgrade from low-cost mode to a full audit. If reliable judgment would require broader inventory, historical-phase review, discovery-consumption checks, or multi-layer contradiction resolution, pause, explain why the low-cost path is no longer sufficient, note the likely token increase, and ask whether to upgrade.
+
 ## Artifact Contract
 
 The core owned object is the current or next phase package:
@@ -172,6 +193,8 @@ Before applying the full stack, classify:
 4. whether the existing document system is low quality, mixed quality, or already high quality
 5. whether the project needs an explicit language strategy for internal working docs versus public entry docs
 
+As part of that classification, decide whether the request still fits the low-cost path or whether it already warrants a high-cost warning. Use only strong signals such as explicit full-project audit intent, cross-layer coherence requirements, multi-phase or historical-document scanning, or a contradiction that the minimal truth chain cannot resolve reliably.
+
 If multiple planning artifacts disagree, make the owner-level judgment before any local rewrite:
 
 1. which artifact is the durable planning truth for this question
@@ -185,6 +208,14 @@ Do not assume every project needs the heavy serious-project stack. Use [referenc
 
 Read the current handoff first. Do not load all historical docs by default. If there is no handoff, create one early so the project has a future entrypoint.
 
+Low-cost mode is the default. Start with the runtime entrypoint, `CURRENT_HANDOFF.md`, the current phase handoff, `DEVELOPMENT_FLOW.md`, and the smallest owning layer needed for the current question:
+
+- current-phase planning questions: the relevant PRD, technical design, or test plan
+- phase-sequencing questions: roadmap
+- durable product-boundary questions: `DESIGN.md`
+
+You may add one adjacent owning doc, a narrow directory inventory, or `git status` when needed to confirm one specific drift point. Do not widen into broad inventories, historical-phase scans, discovery review, or multi-layer contradiction checking unless the low-cost path has already proved insufficient.
+
 Before expanding into a full inventory, identify the phase-package boundary:
 
 1. what is the upstream planning input: `Product Brief`, accepted direction, or existing project state
@@ -197,6 +228,8 @@ If `DESIGN.md`, roadmap, the phase package, and `CURRENT_HANDOFF.md` no longer a
 2. the current execution state has drifted away from planning truth
 3. the change still belongs to the current phase
 4. the project has crossed into a project-level steering drift that must be repaired before execution continues
+
+If answering the current question would now require broader inventory, historical-phase validation, discovery-consumption checks, or more than a minimal owning-layer comparison, stop and ask whether to upgrade to a full audit. Explain what conflict or uncertainty made the low-cost path insufficient and note that the broader audit will likely consume substantially more tokens.
 
 Before creating or modifying any file, produce a visible inventory:
 
