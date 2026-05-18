@@ -72,8 +72,15 @@ Do not use this when:
   - `boundary`
   - `runtime-platform`
 - `provisional candidate` and `promote now` both create or update a ledger entry whose initial `Resolution status` is `open`.
-- Downstream repair workflows own governance-ledger closeout after a durable fix lands. By default they should update the candidate status rather than deleting the entry.
-- Downstream repair workflows may update only closeout fields such as `Last reviewed`, `Resolution status`, and `Resolution note`. They should not rewrite the candidate's core judgment fields.
+- The candidate judgment owner owns candidate writes, judgment fields, and lifecycle interpretation.
+- A repair executor may be a downstream skill or the current agent.
+- A repair executor may update closeout fields only when the repair is complete, verification supports a lifecycle change, and a valid closeout context exists.
+- `Candidate Closeout` provides candidate location only. It does not grant closeout eligibility by itself.
+- `Candidate Reconciliation` requests re-judgment. It is not a closeout path.
+- If closeout readiness is unclear, symptom shape has changed, or a new candidate may be needed, prefer `Candidate Reconciliation` over directly changing `Resolution status`.
+- A fallback closeout lookup is a last resort only. Use it only when the task is clearly candidate-related, the ledger scope is explicit and unique, the candidate match is unique, the repair aligns with the durable fix locus, and the candidate is currently `open`.
+- Direct durable-governance modification must not proceed without an existing candidate or reconciliation context, or without first producing a `Governance Escalation` artifact.
+- A `Governance Escalation` artifact is a hard gate before direct upgrade-governance work. It is not an implementation permit by itself.
 
 ## Workflow
 
@@ -136,6 +143,18 @@ Default action semantics:
 - `provisional candidate` -> default action `A. 仅记录 / 更新 governance candidate`
 - `promote now` -> default action `B. 立即进入下游修补 workflow`
 
+When the current task already carries contract artifacts, interpret them before routing any durable follow-up:
+
+- `Candidate Closeout`
+  - treat it as closeout context only
+  - do not update the ledger unless the repair is complete, validation is strong enough, and the repair aligns with the candidate's durable fix locus
+- `Candidate Reconciliation`
+  - treat it as a request for a new candidate judgment opportunity
+  - do not treat it as a closeout instruction
+- `Governance Escalation`
+  - treat it as a hard precondition for direct durable-governance change when no candidate or reconciliation context already exists
+  - default the next move to a new candidate judgment before implementation continues
+
 ### 3. Escalate If Needed
 
 Only escalate findings that look reusable, misowned, or suspiciously higher-layer. Leave pure local findings at the local layer, and do not let routing discussion blur the verdict you just made.
@@ -151,6 +170,8 @@ For each escalated finding, decide whether the durable fix primarily belongs to:
 - runtime, agent, or model constraint outside the current skill stack
 
 Use [references/routing-matrix.md](references/routing-matrix.md) when the likely next workflow is not obvious.
+
+If the current work is about to change a reusable governance rule, shared contract, or other durable upstream layer and there is no existing candidate or reconciliation context, stop and require a `Governance Escalation` artifact before continuing. Do not silently turn a local repair into upgrade-governance work.
 
 ### 4. Classify The Candidate
 
@@ -243,8 +264,12 @@ Once the fix locus is clear:
 - route to `skill-referee` for multi-skill ownership ambiguity or owner arbitration
 - route to the owning project/document workflow when the problem is local to one project
 - stop inside this workflow and record the constraint explicitly when the durable cause is outside the current skill stack
-- when durable governance memory already exists and the downstream repair later lands, the downstream repair workflow should update the ledger entry with `Last reviewed`, `Resolution status`, and a short `Resolution note`
-- downstream workflows should not rewrite `Candidate class`, `Promotion trigger`, or other judgment fields owned by this workflow
+- a repair executor may be a downstream skill or the current agent; the contract does not require a specific downstream skill to exist
+- when durable governance memory already exists and the repair later lands, a repair executor with valid `Candidate Closeout` context may update the ledger entry with `Last reviewed`, `Resolution status`, and a short `Resolution note`
+- if closeout readiness remains unclear, if the durable locus was touched without clean closeout, if symptom shape changed, or if a new candidate may be needed, emit `Candidate Reconciliation` instead of changing lifecycle state directly
+- default candidate re-judgment back to the candidate judgment owner, but do not hard-require a specific workflow name when the current agent can continue that judgment using the same artifact contract
+- if direct upgrade-governance work is proposed without existing candidate or reconciliation context, require `Governance Escalation` first and default back to candidate judgment before implementation
+- repair executors should not rewrite `Candidate class`, `Promotion trigger`, or other judgment fields owned by this workflow
 - do not delete a governance candidate by default; only delete when the ledger policy for that environment explicitly keeps unresolved candidates only
 
 ## Output
