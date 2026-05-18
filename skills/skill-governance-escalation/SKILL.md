@@ -55,6 +55,12 @@ Do not use this when:
 - Persist only reusable governance candidates. Do not create durable note noise for local-only findings.
 - Use the governance report as the output container after the escalation verdict is clear; the report is not the skill's core identity.
 - Hand off to downstream workflows once the fix locus is clear.
+- After the verdict is clear, force one explicit action gate instead of stopping at report fields alone.
+- `provisional candidate` means remember first: create or update durable governance memory by default, then recommend candidate-only closeout unless the user explicitly asks to repair now.
+- `promote now` means remember and repair now: create or update durable governance memory first, then recommend immediate handoff to the owning repair workflow.
+- `local-only` means no durable governance memory write; the report must say that governance persistence was skipped.
+- When durable governance memory is written, the same reply must say whether it was written or updated, plus the full path and candidate title.
+- Downstream repair workflows own governance-ledger closeout after a durable fix lands. By default they should update the candidate status rather than deleting the entry.
 
 ## Workflow
 
@@ -109,6 +115,12 @@ Use `promote now` when:
 - delaying promotion would mostly create repeated cleanup work
 
 Load [references/persistence-policy.md](references/persistence-policy.md) before deciding whether a governance note should be emitted or written.
+
+Default action semantics:
+
+- `local-only` -> default action `C. 暂不处理`
+- `provisional candidate` -> default action `A. 仅记录 / 更新 governance candidate`
+- `promote now` -> default action `B. 立即进入下游修补 workflow`
 
 ### 3. Escalate If Needed
 
@@ -174,11 +186,18 @@ The report must state:
 - promotion trigger when the issue is a `provisional candidate`
 - governance note action
 - the recommended downstream workflow
+- the explicit action gate with three choices:
+  - `A. 仅记录 / 更新 governance candidate`
+  - `B. 立即进入下游修补 workflow`
+  - `C. 暂不处理`
+- the default recommended action for the current upstream status
 - which higher layers should not be changed, and why
 
-In review-only work, emit a governance note block for `provisional candidate` and `promote now` so the result can be persisted later even when the current pass does not write files.
+For `provisional candidate` and `promote now`, write or update the governance candidate ledger by default unless the user explicitly asks for a report-only pass with no durable write.
 
-In implementation or repair work, write or update the governance candidate ledger only when the issue is `provisional candidate` or `promote now`.
+If the ledger is written, the report must say whether the action was `written` or `updated`, plus the full path and candidate title.
+
+If the status is `local-only`, the report must say that durable governance memory was skipped.
 
 ### 7. Hand Off
 
@@ -189,6 +208,8 @@ Once the fix locus is clear:
 - route to `skill-referee` for multi-skill ownership ambiguity or owner arbitration
 - route to the owning project/document workflow when the problem is local to one project
 - stop inside this workflow and record the constraint explicitly when the durable cause is outside the current skill stack
+- when durable governance memory already exists and the downstream repair later lands, the downstream repair workflow should update the ledger entry with `Last reviewed`, `Resolution status`, and a short `Resolution note`
+- do not delete a governance candidate by default; only delete when the ledger policy for that environment explicitly keeps unresolved candidates only
 
 ## Output
 
@@ -209,8 +230,12 @@ For review-only work:
 [Localized label for promotion trigger]:
 [Localized label for governance note action]:
 [Localized label for recommended next workflow]:
+[Localized label for action options]:
+[Localized label for default action]:
 [Localized label for layers not to change]:
 [Localized label for rationale]:
 ```
 
 When the user explicitly asks for implementation after the report, hand off to the owning workflow instead of silently turning this skill into a catch-all repair workflow. If the analysis shows both a local patch and an upstream repair are warranted, make that dual path explicit instead of collapsing them into one vague "fix layer".
+
+The action gate is required even when the recommendation is obvious. Do not end with only a verdict, governance-note judgment, and workflow suggestion.

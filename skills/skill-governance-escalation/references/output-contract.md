@@ -22,8 +22,10 @@ The report must include:
 10. promotion trigger when the status is `provisional candidate`
 11. governance note action
 12. recommended next workflow
-13. layers not to change
-14. rationale
+13. explicit action options
+14. default recommended action
+15. layers not to change
+16. rationale
 
 ## Quality Bar
 
@@ -36,8 +38,10 @@ A good report:
 - names one primary owning layer
 - explains abstraction without overfitting
 - distinguishes immediate local cleanup from durable upstream repair when both matter
-- states whether durable governance memory should be created, updated, or skipped
+- states whether durable governance memory was created, updated, or skipped
+- includes the persistence receipt when a durable note was written: action, full path, and candidate title
 - recommends one next workflow, not a vague list
+- ends with an explicit action gate rather than assuming the report itself already chose the next move
 - says which higher layers should stay untouched when escalation is not justified
 
 A weak report:
