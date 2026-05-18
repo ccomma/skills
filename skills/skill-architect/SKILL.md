@@ -46,6 +46,15 @@ Do not use this to repair one existing skill whose role should stay stable.
    - expansion may deepen dimensions, but it does not get to discover the kernel for you
    - if expansion reveals that the strongest thing is still unclear, stop and return to `references/kernel-extraction.md`
    - if the user asks for folder creation, starter files, publishable bundle completion, or generic scaffolding, still finish the build brief first and mark initialization as downstream initializer work
+   - when candidate coordination artifacts are already present, treat them as gating context rather than as architecture approval:
+     - `Candidate Closeout`
+       - only act on it when the current architecture task is itself the repair executor and the closeout contract is already satisfied
+       - otherwise keep it as context rather than forcing lifecycle change inside architecture work
+     - `Candidate Reconciliation`
+       - treat it as a request for candidate re-judgment, not as a ready-made lifecycle conclusion
+       - do not translate reconciliation directly into architecture approval
+     - `Governance Escalation`
+       - if no candidate or reconciliation context already exists and the planned change would modify a shared architecture surface, kernel rule, validation starter, smallest-smoke ladder, or other durable upstream architecture layer, require `Governance Escalation` first and default back to candidate judgment before implementation continues
 
 4. Choose the lightest top-level shape:
    - start with the fewest sections that still teach the behavior
@@ -130,6 +139,8 @@ If the real problem is overlap between multiple skills, route to a skill-boundar
 
 If the real problem is repairing one existing skill without changing its core role, route to a skill-maintenance workflow.
 
+If the task has become a candidate-judgment, candidate-reconciliation, or governance-escalation question rather than a build-brief or structure question, hand off to the candidate judgment owner before continuing architecture implementation.
+
 </scope>
 
 <invariants>
@@ -141,6 +152,9 @@ If the real problem is repairing one existing skill without changing its core ro
 - The minimum architecture output is not "a draft bundle". It is a teachable kernel: kernel sentence, trigger boundary, first move, strongest thing, and wrong-scope sentence.
 - The default explicit deliverable is not "starter files". It is a build brief protocol instance: kernel, minimal shape, component decisions, do-not-add rules, validation starter, and initializer handoff.
 - The first creation or redefinition of `validation starter`, the default narrow live smoke, its stop or escalate rule, or a companion validation-bearing component is architecture work, not routine maintenance drift repair.
+- When candidate coordination artifacts are present, consume their contract as given instead of inventing an architecture-specific variant.
+- `Candidate Reconciliation` is a request for re-judgment, not architecture approval.
+- `Governance Escalation` is a gate before direct durable-governance architecture change, not a permit to continue implementation immediately.
 - Richer structure is secondary. Bundle shape, references, scripts, and publishable surfaces may deepen a design only after the kernel and build brief are already clear.
 - The build brief protocol is `v1` until a later protocol reference explicitly changes it.
 - Optimize for clear section jobs and a visible dominant path, not heading conventions.

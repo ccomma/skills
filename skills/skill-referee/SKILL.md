@@ -15,7 +15,7 @@ If the boundary is already clear and the remaining task is to lock one skill's k
 
 If the real task is repairing drift in one existing skill without redefining its role or kernel, hand off to `skill-maintain`.
 
-If the local issue is already clear but the evidence points to a reusable upstream governance cause, hand off to `skill-governance-escalation`.
+If the local issue is already clear but the evidence points to a reusable upstream governance cause, hand off to the candidate judgment owner.
 
 ## Core Rules
 
@@ -33,6 +33,11 @@ If the local issue is already clear but the evidence points to a reusable upstre
 - Do not deep-read full skill bodies until the metadata pass still leaves the ruling ambiguous.
 - If the user names 2 or more target skills, start the owner map directly; do not begin with a menu.
 - If the user names 1 target skill, use it as the anchor, find the most plausible competing owners from metadata, then rule or narrow the comparison.
+- If candidate coordination artifacts are already present, treat them as boundary context only:
+  - `Candidate Closeout` does not authorize lifecycle change here
+  - `Candidate Reconciliation` does not get resolved here
+  - `Governance Escalation` does not get approved here
+  - use them only to clarify whether the real task should stay in owner arbitration or hand off to candidate judgment
 - Load `references/interaction.md` only as a fallback shell:
   - the user explicitly asks for audit, batch compare, or full inventory
   - current context is too thin for a direct ruling
@@ -71,7 +76,8 @@ Use field-specific terms only when the inspected skills themselves introduce the
 - If multiple skills may own the same request or artifact boundary, stay here.
 - If one skill's role is already chosen and the remaining work is internal redesign, hand off to `skill-architect`.
 - If the issue is single-skill drift, hand off to `skill-maintain`.
-- If the reusable-cause question is more important than the local owner question, hand off to `skill-governance-escalation`.
+- If the reusable-cause question is more important than the local owner question, hand off to the candidate judgment owner.
+- If the real ambiguity is candidate lifecycle, reconciliation, or governance-escalation gating rather than owner overlap, hand off instead of trying to resolve lifecycle state here.
 
 ### 2. Build the owner map from metadata first
 
@@ -101,6 +107,7 @@ If the ruling is already clear, stop here and issue it.
   - `duplicate/stale copy`
   - `benign adjacency`
 - Prefer owner rulings, handoff rules, and small trigger edits before merge or rewrite recommendations.
+- If candidate coordination artifacts are present, keep them as routing context only and do not consume ledger write authority here.
 
 ### 4. Use the fallback shell only when it earns its cost
 

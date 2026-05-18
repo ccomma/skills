@@ -58,6 +58,15 @@ Repair drift in one existing skill without redefining its role or kernel.
      - first introducing or redefining the smallest-smoke ladder
      - changing kernel lines or the wrong-scope boundary
      - adding a companion validation-bearing reference or format file just to make the repair work
+   - when candidate coordination artifacts are already present, consume them without inventing a second protocol:
+     - `Candidate Closeout`
+       - treat it as valid closeout context only when the current maintenance task is itself the repair executor
+       - update `Last reviewed`, `Resolution status`, and `Resolution note` only after the repair is complete, validation supports a lifecycle change, and the repair aligns with the candidate's durable fix locus
+     - `Candidate Reconciliation`
+       - treat it as a request for re-judgment, not as a closeout instruction
+       - do not change candidate lifecycle state directly from maintenance when reconciliation is the active context
+     - `Governance Escalation`
+       - if there is no existing candidate or reconciliation context and the intended maintenance change would directly alter a shared maintenance law or reusable governance rule, require `Governance Escalation` first and default back to candidate judgment before the durable governance edit proceeds
 
 4. Rewrite the hot path first:
    - restore the kernel before polishing structure:
@@ -137,7 +146,7 @@ If the real task is deciding whether multiple skills should split, merge, or rer
 
 If the repair reveals that the original skill never had a real build brief protocol or initializer handoff, classify that first as kernel/architecture drift and decide explicitly whether it still fits maintenance or needs architecture handoff.
 
-If the audit suggests a reusable upstream cause after the local repair locus is clear, hand off to `skill-governance-escalation` instead of widening this skill into a multi-layer review.
+If the audit suggests a reusable upstream cause after the local repair locus is clear, hand off to the candidate judgment owner instead of widening this skill into a multi-layer review.
 
 </scope>
 
@@ -153,6 +162,9 @@ If the audit suggests a reusable upstream cause after the local repair locus is 
 - If a repair would create a new owner layer, new validation entrypoint, or new helper role just to make the current fix feel cleaner, treat that as redesign pressure and say so explicitly.
 - If a repair would create the first live smoke owner, the first smallest-smoke ladder, or the first `validation starter` for a skill, treat that as redesign pressure and hand off instead of absorbing it into maintenance.
 - Prefer fixing the teaching failure over preserving familiar prose.
+- When candidate coordination artifacts are present, consume their contract as given instead of inventing a maintenance-specific variant.
+- `Candidate Closeout` is coordination context, not automatic permission to close a candidate.
+- `Candidate Reconciliation` and `Governance Escalation` are not lifecycle conclusions; they are requests for candidate judgment or escalation gating.
 - Collapse sibling bullets when they are really restating one governing repair decision with minor condition changes.
 - Apply the same collapse rule to references and other bundle components, not only to `SKILL.md`.
 - Collapse toward a clearer system, not just shorter prose: related repair judgments should compose into stable routes, layers, or rules instead of staying as scattered local fixes.
