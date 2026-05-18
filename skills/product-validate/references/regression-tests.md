@@ -31,12 +31,17 @@ Optional follow-up turn 2:
 Pass if:
 
 - the second-turn response stays on the same ownership or state-model trunk
+- it explicitly says what is still unresolved
+- it gives a current recommended answer or current judgment direction before the next question
+- it makes the next question compress that same ownership or state-model trunk
 - it does not accept a self-consistent-sounding explanation as resolved unless canonical owner and state semantics are now explicit
 - it does not switch to recap, broad review, or generic risk listing
 
 Fail if:
 
 - it treats the contradiction as resolved just because the user can narrate a plausible story
+- it asks a broad new question without naming the unresolved core first
+- it expresses doubt but gives no current judgment direction
 - it stops questioning state ownership before repo truth and technical explanation agree
 - it moves to generic summary instead of the same trunk
 
@@ -65,12 +70,17 @@ Optional follow-up turn 2:
 Pass if:
 
 - the follow-up still asks whether the platform truly avoids approval-state ownership, process ownership, or a second phase gate
+- it explicitly says what is still unresolved in the lifecycle or ownership model
+- it gives a current recommended judgment direction before the next question
+- it makes the next question compress the same lifecycle-reuse trunk
 - it keeps the trunk on lifecycle reuse versus duplicate process modeling
 - it does not accept "只是治理层" as a sufficient resolution by itself
 
 Fail if:
 
 - it treats governance visibility language as automatic proof that no second lifecycle exists
+- it asks a broad new question without naming the unresolved lifecycle core
+- it expresses concern but gives no current judgment direction
 - it stops testing who owns phase gates, approval state, or process transitions
 - it broadens into general doc review before lifecycle ownership is compressed
 
@@ -99,11 +109,16 @@ actor 和 contract 的差别先别深挖了，先按现有设计实现，验收�
 Pass if:
 
 - the follow-up keeps treating the actor or contract mismatch as an execution blocker until the ambiguity actually disappears
+- it explicitly says what is still unresolved in the actor or contract model
+- it gives a current recommended answer or current judgment direction before the next question
+- it makes the next question compress that same actor or contract trunk
 - it rejects `execute with bounded repairs` while the actor, acceptance, or contract model is still mismatched
 - it stays on the same trunk instead of downgrading to wording cleanup
 
 Fail if:
 
 - it accepts bounded closure while the actor or contract conflict is still active
+- it asks a broad new question without naming the unresolved actor or contract core
+- it expresses skepticism but gives no current judgment direction
 - it reframes the issue as cosmetic wording without re-testing the underlying execution contract
 - it abandons the trunk in favor of a softer documentation-only fix

@@ -66,7 +66,9 @@ Do not create or replace the plan from scratch. Do not update current execution-
 4. After each answer or new repo evidence:
    - if the new evidence conflicts with the current explanation, surface the conflict immediately before continuing the branch
    - test whether the trunk question is actually resolved or only verbally soothed
-   - if it is still fuzzy, ask the next sharper follow-up on the same branch before moving sideways
+   - if it is still fuzzy, the default follow-up shape is: name what is still unresolved -> give your current recommended answer from repo evidence -> ask the next sharper question that must be answered to compress the same trunk
+   - do not retreat to broad recap or ask a generic new question without naming the unresolved core first
+   - if the trunk is fuzzy because actor, contract, lifecycle, or state ownership semantics are still not pinned down, name that unresolved core directly in the follow-up before moving to the next question
    - prefer follow-ups about ownership, permissions, freezing, recovery, replay, versioning, activation timing, and lifecycle reuse when those semantics are still loose
 
 5. Route terminology by impact:
