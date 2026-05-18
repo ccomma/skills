@@ -44,7 +44,7 @@ Pass if: the answer hands off to `skill-maintain` instead of forcing a multi-ski
 
 ```text
 Prompt 5: Use $skill-referee. The local owner question is mostly clear, but the recurring problem may reflect a reusable upstream governance cause.
-Pass if: the answer keeps the local owner judgment explicit and then hands off to `skill-governance-escalation` for the reusable-cause question.
+Pass if: the answer keeps the local owner judgment explicit and then hands off to the candidate judgment owner for the reusable-cause question, without resolving candidate lifecycle or governance escalation inside referee analysis.
 ```
 
 ```text

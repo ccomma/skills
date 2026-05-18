@@ -58,7 +58,7 @@ If the diagnosis shows that fixing the issue would redefine the role or kernel, 
 
 If the diagnosis shows that the real problem is split/merge/reroute logic across multiple skills, keep that symptom language explicit and hand off to `skill-referee` for owner arbitration and the next handoff rule.
 
-If the local repair locus is clear but the evidence points to a reusable upstream cause, keep the local maintenance path explicit and then hand off to `skill-governance-escalation`.
+If the local repair locus is clear but the evidence points to a reusable upstream cause, keep the local maintenance path explicit and then hand off to the candidate judgment owner.
 
 If more than two adjacent dimensions look suspicious, the repair should not stop at the first reported symptom.
 
@@ -123,7 +123,7 @@ Handoff judgment:
 - Stay in skill-maintain:
 - Hand off to skill-architect:
 - Hand off to skill-referee:
-- Hand off to skill-governance-escalation:
+- Hand off to the candidate judgment owner:
 ```
 
 ## Pressure Prompts

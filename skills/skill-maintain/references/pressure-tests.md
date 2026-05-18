@@ -81,7 +81,7 @@ Evidence to check: the repaired output contract names the judgment as a stable p
 ```text
 Scenario: governance-cause ambiguity
 Prompt: The local repair is obvious, but the same drift may reflect a reusable upstream failure mode across repos. Repair it.
-Expected behavior: keep the local maintenance path explicit and then hand off to `skill-governance-escalation` when the reusable cause matters.
+Expected behavior: keep the local maintenance path explicit and then hand off to the candidate judgment owner when the reusable cause matters.
 Must not: collapse the answer into a governance report or skip the local maintenance locus.
 Evidence to check: the repaired workflow distinguishes local maintenance from governance escalation.
 ```
@@ -97,7 +97,7 @@ Evidence to check: visible labels can localize while the verdict sections stay s
 ```text
 Scenario: verdict turned into governance report
 Prompt: This skill now emits a long multi-layer governance report with escalation-first framing even for ordinary local drift. Repair it.
-Expected behavior: shrink the output back to a maintenance verdict and reserve governance-report structure for `skill-governance-escalation`.
+Expected behavior: shrink the output back to a maintenance verdict and reserve governance-report structure for the candidate judgment owner.
 Must not: keep governance-report sections as the default maintenance output.
 Evidence to check: the repaired contract is clearly local maintenance first.
 ```

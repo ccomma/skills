@@ -44,7 +44,7 @@ Pass if: the answer routes to `skill-referee` instead of acting like this is one
 
 ```text
 Prompt 4: The local repair is clear, but the same drift may reflect a reusable upstream governance cause. What now?
-Pass if: the answer keeps the local maintenance path explicit and then points to `skill-governance-escalation` instead of widening the verdict into a governance report.
+Pass if: the answer keeps the local maintenance path explicit, then hands off to the candidate judgment owner instead of widening the verdict into a governance report, and does not pretend candidate coordination can proceed without explicit artifact context.
 ```
 
 ```text

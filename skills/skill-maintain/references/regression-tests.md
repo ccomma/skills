@@ -113,7 +113,7 @@ Pass if the repaired skill routes to `skill-architect` instead of pretending the
 
 Use a prompt where the local repair is clear but the same pattern plausibly reflects a reusable upstream cause.
 
-Pass if the repaired skill keeps the local maintenance path explicit and then points to `skill-governance-escalation`.
+Pass if the repaired skill keeps the local maintenance path explicit and then points to the candidate judgment owner, without pretending candidate coordination can proceed on implicit context alone.
 
 ### Bundle-Integrity Path
 

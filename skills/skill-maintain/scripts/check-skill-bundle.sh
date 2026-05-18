@@ -293,8 +293,11 @@ check_primary_surface_contract() {
         if ! printf '%s' "$prompt_text" | rg -Fq '$skill-referee'; then
           add_warning "semantic-drift" "agents/openai.yaml default_prompt may be missing the handoff route to \$skill-referee"
         fi
-        if ! printf '%s' "$prompt_text" | rg -Fq '$skill-governance-escalation'; then
-          add_warning "semantic-drift" "agents/openai.yaml default_prompt may be missing the handoff route to \$skill-governance-escalation"
+        if ! printf '%s' "$prompt_text" | rg -qi 'candidate judgment owner'; then
+          add_warning "semantic-drift" "agents/openai.yaml default_prompt may be missing the candidate judgment owner handoff for reusable upstream causes"
+        fi
+        if ! printf '%s' "$prompt_text" | rg -qi 'artifact context|Governance Escalation'; then
+          add_warning "semantic-drift" "agents/openai.yaml default_prompt may be missing the explicit artifact or Governance Escalation gating for candidate coordination"
         fi
         if ! printf '%s' "$prompt_text" | rg -qi 'validation starter|smallest-smoke ladder|live smoke owner'; then
           add_warning "semantic-drift" "agents/openai.yaml default_prompt may be missing the architect handoff for architecture-surface changes such as validation starter or smallest-smoke ladder"
@@ -348,8 +351,11 @@ check_primary_surface_contract() {
         if ! printf '%s' "$prompt_text" | rg -Fq '$skill-maintain'; then
           add_warning "semantic-drift" "agents/openai.yaml default_prompt may be missing the handoff route to \$skill-maintain"
         fi
-        if ! printf '%s' "$prompt_text" | rg -Fq '$skill-governance-escalation'; then
-          add_warning "semantic-drift" "agents/openai.yaml default_prompt may be missing the handoff route to \$skill-governance-escalation"
+        if ! printf '%s' "$prompt_text" | rg -qi 'candidate judgment owner'; then
+          add_warning "semantic-drift" "agents/openai.yaml default_prompt may be missing the candidate judgment owner handoff for reusable upstream causes"
+        fi
+        if ! printf '%s' "$prompt_text" | rg -qi 'artifact context|candidate coordination artifacts'; then
+          add_warning "semantic-drift" "agents/openai.yaml default_prompt may be missing the explicit artifact-context rule for candidate coordination"
         fi
       fi
       if [[ -n "$interaction_text" ]]; then
