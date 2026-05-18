@@ -52,6 +52,8 @@ Do not use this when:
 - When the issue is text-heavy and deterministic signal extraction is useful, run `scripts/scan-governance-signals.py` first to gather candidate evidence. Do not let the script replace judgment.
 - Keep findings separate from escalation judgments. A local-only finding is still a useful output.
 - Classify the post-audit governance status explicitly as `local-only`, `provisional candidate`, or `promote now`.
+- Treat `skill-governance-escalation` as the current owner of durable candidate judgment and registration unless a stronger owner is explicitly established later.
+- Any workflow may discover the issue first, but reusable-candidate judgment, durable candidate registration, and promotion decisions belong here.
 - Persist only reusable governance candidates. Do not create durable note noise for local-only findings.
 - Use the governance report as the output container after the escalation verdict is clear; the report is not the skill's core identity.
 - Hand off to downstream workflows once the fix locus is clear.
@@ -59,8 +61,19 @@ Do not use this when:
 - `provisional candidate` means remember first: create or update durable governance memory by default, then recommend candidate-only closeout unless the user explicitly asks to repair now.
 - `promote now` means remember and repair now: create or update durable governance memory first, then recommend immediate handoff to the owning repair workflow.
 - `local-only` means no durable governance memory write; the report must say that governance persistence was skipped.
+- Keep the verdict axis separate from the ledger lifecycle axis:
+  - verdict axis: `local-only`, `provisional candidate`, `promote now`
+  - ledger lifecycle axis: `open`, `promoted`, `resolved locally`
 - When durable governance memory is written, the same reply must say whether it was written or updated, plus the full path and candidate title.
+- Use `Candidate class` to distinguish durable candidate types. It may guide the default handoff, but it must not replace the core verdict logic.
+- `Candidate class` currently uses the fixed set:
+  - `governance`
+  - `architecture`
+  - `boundary`
+  - `runtime-platform`
+- `provisional candidate` and `promote now` both create or update a ledger entry whose initial `Resolution status` is `open`.
 - Downstream repair workflows own governance-ledger closeout after a durable fix lands. By default they should update the candidate status rather than deleting the entry.
+- Downstream repair workflows may update only closeout fields such as `Last reviewed`, `Resolution status`, and `Resolution note`. They should not rewrite the candidate's core judgment fields.
 
 ## Workflow
 
@@ -115,6 +128,7 @@ Use `promote now` when:
 - delaying promotion would mostly create repeated cleanup work
 
 Load [references/persistence-policy.md](references/persistence-policy.md) before deciding whether a governance note should be emitted or written.
+Load [references/candidate-ledger-contract.md](references/candidate-ledger-contract.md) before writing or updating any durable candidate.
 
 Default action semantics:
 
@@ -138,7 +152,27 @@ For each escalated finding, decide whether the durable fix primarily belongs to:
 
 Use [references/routing-matrix.md](references/routing-matrix.md) when the likely next workflow is not obvious.
 
-### 4. Abstract The Failure Mode
+### 4. Classify The Candidate
+
+If the status is `provisional candidate` or `promote now`, assign one `Candidate class` from the fixed set:
+
+- `governance`
+- `architecture`
+- `boundary`
+- `runtime-platform`
+
+Use [references/candidate-ledger-contract.md](references/candidate-ledger-contract.md) before choosing the class.
+
+The class may influence the default downstream workflow:
+
+- `governance` usually points to `skill-maintain`
+- `architecture` usually points to `skill-architect`
+- `boundary` usually points to `skill-referee`
+- `runtime-platform` usually stops at a constraint note instead of skill repair
+
+Do not let `Candidate class` replace the separate escalation verdict.
+
+### 5. Abstract The Failure Mode
 
 For each escalated finding, turn the concrete symptoms into the narrowest reusable failure mode that still explains the evidence.
 
@@ -159,7 +193,7 @@ Bad outputs at this step look like:
 - a rule tailored to one private setup
 - a sweeping meta-rule based on one accident
 
-### 5. Decide The Final Split Between Local Repair And Upstream Repair
+### 6. Decide The Final Split Between Local Repair And Upstream Repair
 
 Ask:
 
@@ -169,9 +203,9 @@ Ask:
 - would escalation bloat a more general workflow with a narrow symptom?
 - is the higher-layer cause still inside the skill stack, or has the analysis crossed into runtime/platform behavior?
 
-### 6. Produce The Governance Report
+### 7. Produce The Governance Report
 
-Once the escalation verdict and repair split are clear, load [references/output-contract.md](references/output-contract.md), [references/report-format.md](references/report-format.md), and [references/governance-note-format.md](references/governance-note-format.md) to package the result.
+Once the escalation verdict and repair split are clear, load [references/output-contract.md](references/output-contract.md), [references/report-format.md](references/report-format.md), [references/governance-note-format.md](references/governance-note-format.md), and [references/candidate-ledger-contract.md](references/candidate-ledger-contract.md) to package the result.
 
 The report must state:
 
@@ -179,6 +213,7 @@ The report must state:
 - layer classification
 - the findings list
 - upstream status
+- candidate class when the status is `provisional candidate` or `promote now`
 - abstract failure mode
 - whether escalation is justified
 - the immediate local fix locus, if one is justified
@@ -199,7 +234,7 @@ If the ledger is written, the report must say whether the action was `written` o
 
 If the status is `local-only`, the report must say that durable governance memory was skipped.
 
-### 7. Hand Off
+### 8. Hand Off
 
 Once the fix locus is clear:
 
@@ -209,6 +244,7 @@ Once the fix locus is clear:
 - route to the owning project/document workflow when the problem is local to one project
 - stop inside this workflow and record the constraint explicitly when the durable cause is outside the current skill stack
 - when durable governance memory already exists and the downstream repair later lands, the downstream repair workflow should update the ledger entry with `Last reviewed`, `Resolution status`, and a short `Resolution note`
+- downstream workflows should not rewrite `Candidate class`, `Promotion trigger`, or other judgment fields owned by this workflow
 - do not delete a governance candidate by default; only delete when the ledger policy for that environment explicitly keeps unresolved candidates only
 
 ## Output
@@ -223,6 +259,7 @@ For review-only work:
 [Localized label for findings]:
 [Localized label for layer classification]:
 [Localized label for upstream status]:
+[Localized label for candidate class]:
 [Localized label for abstract failure mode]:
 [Localized label for escalation judgment]:
 [Localized label for immediate local fix locus]:

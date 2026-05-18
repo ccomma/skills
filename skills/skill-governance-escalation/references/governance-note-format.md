@@ -2,6 +2,8 @@
 
 Load this when a `provisional candidate` or `promote now` result should be captured as durable governance memory.
 
+This file defines the durable ledger note only. It does not define task-level closeout, reconciliation, or escalation artifacts. Those belong in `candidate-ledger-contract.md`.
+
 ## When To Emit A Note
 
 Emit a governance note when:
@@ -16,6 +18,7 @@ Do not emit a governance note when the status is `local-only`.
 ```md
 ## <short candidate title>
 
+- Candidate class:
 - Observed issue:
 - Evidence summary:
 - Abstract failure mode:
@@ -35,6 +38,15 @@ Do not emit a governance note when the status is `local-only`.
 - The evidence summary should be compact and concrete.
 - The abstract failure mode should stay capability-level and portable.
 - `Promotion trigger` may be `already met` when the status is `promote now`.
+- `Candidate class` should stay inside the fixed default set unless the bundle has explicitly grown a stronger taxonomy:
+  - `governance`
+  - `architecture`
+  - `boundary`
+  - `runtime-platform`
+- Keep note fields distinct from the task-level artifacts:
+  - `Candidate Closeout`
+  - `Candidate Reconciliation`
+  - `Governance Escalation`
 - `Resolution status` should stay inside the compact default set unless the environment already owns a stronger ledger policy:
   - `open`
   - `promoted`
