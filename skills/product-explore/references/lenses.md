@@ -1,8 +1,8 @@
 # Divergence Lenses
 
-Load this when Step 2 needs divergence lenses after Step 1 has already restated the idea in product-problem terms.
+Load this when opportunity judgment has already started and Step 2 needs lenses for core extraction or constrained divergence.
 
-Use these lenses to widen the option space after the default reframe, not to replace the default reframe.
+Use these lenses to sharpen the smallest strong core and widen the option space only when that helps opportunity judgment or core stress testing. They do not replace the default reframe.
 
 Default path:
 
@@ -13,7 +13,7 @@ Default path:
 
 ## Default Priority Lenses
 
-These are the first lenses to consider because they protect the skill's core job of recovering the real product problem before broadening the solution space.
+These are the first lenses to consider because they protect the skill's core job of judging the opportunity, recovering the real product problem, and finding the smallest strong core before broadening the solution space.
 
 ## Lens A: First-Principles Decomposition
 

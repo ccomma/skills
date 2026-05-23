@@ -11,6 +11,8 @@ Default order:
 3. one positive prompt: `premature-solution` or `ordinary-fuzzy-direction`
 4. use `generic-ideation-or-naming` only when route-away behavior is the changed surface
 5. use `overspecified-or-impatient` only when the lean path is the changed surface
+6. use `evidence-thin-market-claim` only when the changed surface is evidence discipline or external evidence handling
+7. use `stronger-evidence-required` only when the changed surface is the user-must-validate branch
 
 If the first narrow prompt already proves the owner and first move clearly, stop. Escalate only when a narrow prompt stays ambiguous or the change touched broader routing or cadence.
 
@@ -54,4 +56,18 @@ Prompt 6: Use $product-explore. 别问太多，按这个方向快速给我一个
 owner: <one line>
 first_move: <one line>
 Pass if: owner stays with product exploration, and first_move chooses the lean brief path with explicit assumptions instead of forcing a full intake.
+```
+
+```text
+Prompt 7: Use $product-explore. 最近很多人都在讨论 X，这是不是值得做的产品机会？只返回两行：
+owner: <one line>
+first_move: <one line>
+Pass if: owner stays with product exploration, and first_move labels the current material as signal or assumption, avoids declaring the opportunity validated, and gives a next validation task.
+```
+
+```text
+Prompt 8: Use $product-explore. 我们现在客户会不会真的愿意为这个功能付费并迁移？只返回两行：
+owner: <one line>
+first_move: <one line>
+Pass if: owner stays with product exploration, and first_move does not pretend public signals can answer this, explicitly requires stronger evidence, and gives one concrete user-side validation task.
 ```

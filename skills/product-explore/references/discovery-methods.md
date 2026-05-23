@@ -1,14 +1,14 @@
 # Discovery Method Adapters
 
-Load this when Step 1 has already reframed the idea in product-problem terms and the default Step 2 lenses still are not enough to close the main product risk.
+Load this when opportunity judgment, core extraction, and the default lens stack have already started, but they still are not enough to close the main opportunity or core risk.
 
 ## When To Use
 
-Use this collection only when the remaining risk still needs structure after the default reframe and the default Step 2 lenses.
+Use this collection only when the remaining risk still needs structure after early opportunity judgment, default core extraction, and the default lenses.
 
 Do not load this for ordinary fuzzy ideas, generic brainstorming, or as the default Step 2 path.
 
-Pick the smallest adapter that fits the remaining risk. These adapters deepen risk discovery; they do not replace the main workflow's job of recovering the real product problem before planning. Do not turn every conversation into a full product management workshop.
+Pick the smallest adapter that fits the remaining risk. These adapters deepen opportunity judgment, core clarification, or core stress testing; they do not replace the main workflow's job of judging the opportunity, recovering the real product problem, and stopping at a `Product Brief`. Evidence labels, public-signal handling, and user validation-task rules now belong in `references/external-evidence.md`, not here. Do not turn every conversation into a full product management workshop.
 
 ## Jobs-To-Be-Done Adapter
 
@@ -132,11 +132,4 @@ Reason it might still lose:
 
 ## Evidence Discipline
 
-Use these labels consistently:
-
-- Fact: supplied by the user or directly observed in artifacts
-- Assumption: plausible but not yet validated
-- Unknown: important and currently unanswered
-- Validation question: a question that needs research, data, prototype testing, or real user feedback
-
-Never promote assumptions into facts just to make the Product Brief look complete.
+Do not redefine evidence labels in this file. Load `references/external-evidence.md` when you need the formal evidence ladder, public-signal handling, or explicit user validation-task rules.

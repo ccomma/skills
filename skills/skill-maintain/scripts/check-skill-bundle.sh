@@ -255,6 +255,9 @@ check_primary_surface_contract() {
 
   case "$skill_name" in
     product-explore)
+      local product_brief_file product_brief_text
+      product_brief_file="$references_dir/product-brief-format.md"
+      product_brief_text=""
       if [[ -n "$minimal_smoke_text" ]]; then
         if ! printf '%s' "$minimal_smoke_text" | rg -Fq 'Prompt 1:'; then
           add_warning "semantic-drift" "references/minimal-smoke-prompts.md may be missing the planning-ready smoke prompt"
@@ -276,6 +279,35 @@ check_primary_surface_contract() {
       fi
       if ! printf '%s' "$skill_text" | rg -qi 'If the first narrow smoke already proves the owner and first move clearly, stop'; then
         add_warning "semantic-drift" "SKILL.md may be missing the pass-then-stop validation starter rule"
+      fi
+      if [[ -f "$product_brief_file" ]]; then
+        product_brief_text="$(cat "$product_brief_file")"
+        if ! printf '%s' "$product_brief_text" | rg -Fq 'Opportunity judgment:'; then
+          add_warning "semantic-drift" "references/product-brief-format.md may be missing the Opportunity judgment field"
+        fi
+        if ! printf '%s' "$product_brief_text" | rg -Fq 'Evidence level:'; then
+          add_warning "semantic-drift" "references/product-brief-format.md may be missing the Evidence level field"
+        fi
+        if ! printf '%s' "$product_brief_text" | rg -Fq 'Smallest strong core:'; then
+          add_warning "semantic-drift" "references/product-brief-format.md may be missing the Smallest strong core field"
+        fi
+        if ! printf '%s' "$product_brief_text" | rg -Fq 'Validation tasks:'; then
+          add_warning "semantic-drift" "references/product-brief-format.md may be missing the Validation tasks field"
+        fi
+        if printf '%s' "$product_brief_text" | rg -Fq 'Validation questions:'; then
+          add_warning "semantic-drift" "references/product-brief-format.md still contains the legacy Validation questions field"
+        fi
+      else
+        add_warning "semantic-drift" "references/product-brief-format.md is missing, so Product Brief artifact shape cannot be checked"
+      fi
+      if ! printf '%s' "$skill_text" | rg -qi 'current opportunity judgment'; then
+        add_warning "semantic-drift" "SKILL.md may be missing the brief contract for current opportunity judgment"
+      fi
+      if ! printf '%s' "$skill_text" | rg -qi 'smallest strong core'; then
+        add_warning "semantic-drift" "SKILL.md may be missing the brief contract for smallest strong core"
+      fi
+      if ! printf '%s' "$skill_text" | rg -qi 'validation tasks'; then
+        add_warning "semantic-drift" "SKILL.md may be missing the brief contract for validation tasks"
       fi
       ;;
     skill-maintain)
