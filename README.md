@@ -1,285 +1,285 @@
 # Skills
 
-Personal agent skills that I use and maintain publicly.
+我个人使用并公开维护的 agent 技能（skill）。
 
-These skills are designed to be small, composable, and easy to install into different agent skill directories. The repository is the source of truth; local agent skill folders can symlink to the skills here so there is only one maintained copy.
+这些技能都设计得小而可组合，便于安装到不同的 agent 技能目录。本仓库是唯一维护的来源，本地的 agent 技能目录可以用软链接指向这里的技能，这样只维护一份。
 
-## Skills
+## 技能
 
-- [`product-explore`](./skills/product-explore/SKILL.md): Reframes a fuzzy or prematurely solution-shaped product direction into a problem-shaped `Product Brief` before planning.
-- [`product-plan`](./skills/product-plan/SKILL.md): Turns a planning-ready direction into a durable planning stack centered on the current or next phase package.
-- [`product-validate`](./skills/product-validate/SKILL.md): Stress-tests an existing product plan against docs, terminology, code, and decision boundaries before execution or replanning continues.
-- [`skill-governance-escalation`](./skills/skill-governance-escalation/SKILL.md): Auto-audits a concrete issue first, then rules it `local-only`, `provisional candidate`, or `promote now` and routes it to the right repair layer.
-- [`skill-referee`](./skills/skill-referee/SKILL.md): Settles ambiguous skill ownership with metadata-first rulings and clear handoff rules.
-- [`skill-architect`](./skills/skill-architect/SKILL.md): Locks one skill's kernel first (purpose, trigger boundary, first move, strongest thing, not-this-skill), then picks the minimal shape and decides whether any reference or script earns its place.
-- [`skill-maintain`](./skills/skill-maintain/SKILL.md): Repairs drift in one existing skill with the narrowest fix that restores a clear kernel, trigger, first move, and boundary, without redefining its role or kernel.
-- [`skill-improve`](./skills/skill-improve/SKILL.md): Uses real usage feedback to push a skill from usable to good, raising its ceiling without overturning its kernel.
-- [`devflow`](./skills/devflow/SKILL.md): Single entry point for the devflow series. Reads the project index, decides the current stage from task breakdown to coding handoff, and runs the matching stage skill.
-- [`devflow-tasks`](./skills/devflow-tasks/SKILL.md): Turns a PRD into a task breakdown with numbered, estimable tasks that carry completion criteria, priority, dependencies, and a task card each.
-- [`devflow-design`](./skills/devflow-design/SKILL.md): Writes the technical design from the task breakdown, PRD, meeting conclusions, and existing code, and sorts open questions into a confirmation list.
-- [`devflow-schedule`](./skills/devflow-schedule/SKILL.md): Arranges the tasks into a schedule matrix with weekly goals, milestones, risk buffer, and per-day rows that carry acceptance conditions and dependencies.
-- [`devflow-api`](./skills/devflow-api/SKILL.md): Writes the API document that frontend and backend can develop against: parameters, responses, validation rules, error codes, and examples.
-- [`devflow-handoff`](./skills/devflow-handoff/SKILL.md): Prepares a task card for each row before coding starts, and after each row and batch checks acceptance, tests, self-review, and document write-back. It does not write code.
-- [`code-self-review`](./skills/code-self-review/SKILL.md): Pre-commit review of your own changes, covering dropped return values, side-effect-based validation, duplicate queries, unused imports, mixed responsibilities, and unrelated changes.
-- [`session-handoff`](./skills/session-handoff/SKILL.md): Persists a session to a Markdown handoff document, or restores the latest one so another model or session can continue without rereading the old conversation.
-- [`progress-report`](./skills/progress-report/SKILL.md): Produces a short progress report for management with a completion percentage and a list of blockers, based on the PRD and the code.
-- [`weekly-report`](./skills/weekly-report/SKILL.md): Distills a manager-facing weekly report from session handoff documents and Feishu documents or meetings.
+- [`product-explore`](./skills/product-explore/SKILL.md)：在规划之前，把模糊的或过早定成某个方案的产品方向，重新表述成以问题为中心的 `Product Brief`。
+- [`product-plan`](./skills/product-plan/SKILL.md)：把已经可以规划的方向，变成围绕当前或下一个阶段包的一套可持续维护的规划文档。
+- [`product-validate`](./skills/product-validate/SKILL.md)：在继续执行或重新规划之前，用文档、术语、代码和决策边界去检验现有的产品规划。
+- [`skill-governance-escalation`](./skills/skill-governance-escalation/SKILL.md)：先自动审计一个具体问题，再裁决为 `local-only`、`provisional candidate` 或 `promote now`，并把它路由到正确的修复层。
+- [`skill-referee`](./skills/skill-referee/SKILL.md)：当多个 skill 的归属不清时，先按 metadata 裁决归属，并给出清晰的交接规则。
+- [`skill-architect`](./skills/skill-architect/SKILL.md)：先锁定一个 skill 的内核（目的、触发边界、第一步、最强项、「不是本 skill」），再确定最小形态，并判断是否需要加 reference 或 script。
+- [`skill-maintain`](./skills/skill-maintain/SKILL.md)：用最窄的修复，把一个已有 skill 的内核、触发、第一步和边界修回清晰，不重新定义它的角色或内核。
+- [`skill-improve`](./skills/skill-improve/SKILL.md)：根据实际使用的反馈，把 skill 从「能用」推到「好用」，只提高上限，不推翻内核。
+- [`devflow`](./skills/devflow/SKILL.md)：devflow 系列的唯一入口。读取项目索引，判断项目处在从任务拆分到编码交接的哪个阶段，并执行对应阶段的技能。
+- [`devflow-tasks`](./skills/devflow-tasks/SKILL.md)：把 PRD 拆成可以分工、估算和验收的任务拆分，每个任务带编号、完成标准、优先级、依赖和一张任务卡。
+- [`devflow-design`](./skills/devflow-design/SKILL.md)：依据任务拆分、PRD、会议结论和现有代码写技术方案，并把拿不准的事整理成待确认清单。
+- [`devflow-schedule`](./skills/devflow-schedule/SKILL.md)：把任务排成排期矩阵，包含按周的目标、里程碑和风险缓冲，以及带验收条件和依赖的逐日任务。
+- [`devflow-api`](./skills/devflow-api/SKILL.md)：写出前端能照着开发、后端能照着实现的接口文档：参数、返回数据、校验规则、错误码和示例。
+- [`devflow-handoff`](./skills/devflow-handoff/SKILL.md)：编码前为每一行任务准备任务卡；每做完一行和整批任务后，核对验收、测试、自审和文档回写。本技能不写代码。
+- [`code-self-review`](./skills/code-self-review/SKILL.md)：提交前回读自己的改动，检查丢弃返回值的调用、借有副作用的方法做校验、重复查询、无用引入、方法职责混杂和夹带无关改动。
+- [`session-handoff`](./skills/session-handoff/SKILL.md)：把会话保存成 Markdown 交接文档，或读取最新的交接文档恢复会话，让另一个模型或会话不用翻旧对话就能接着做。
+- [`progress-report`](./skills/progress-report/SKILL.md)：根据 PRD 和代码，产出给上级看的简短进度报告，包含完成度百分比和卡点清单。
+- [`weekly-report`](./skills/weekly-report/SKILL.md)：从会话交接文档以及飞书文档、会议中，提炼出领导视角的周报。
 
-The `devflow-*` skills and most of the workflow skills are written in Chinese and are triggered by Chinese requests.
+`devflow-*` 系列和大部分流程类技能用中文编写，由中文请求触发。
 
-## Product Workflow
+## 产品工作流
 
-`product-explore -> product-plan -> product-validate -> implementation`
+`product-explore -> product-plan -> product-validate -> 实现`
 
 ```mermaid
 flowchart TD
-    A["Fuzzy Or Solution-Shaped Product Idea"] --> B["product-explore"]
-    B --> B1["Output: Problem-Shaped Product Brief"]
+    A["模糊的或过早定成方案的产品想法"] --> B["product-explore"]
+    B --> B1["产出：以问题为中心的 Product Brief"]
 
     B1 --> C["product-plan"]
     C --> C1["DESIGN.md"]
-    C --> C2["roadmap"]
+    C --> C2["路线图"]
     C --> C3["CURRENT_HANDOFF.md"]
-    C --> C4["Current Phase HANDOFF.md"]
-    C --> C5["Current Phase PRD"]
-    C --> C6["Current Phase Technical Design"]
-    C --> C7["Current Phase Test Plan"]
+    C --> C4["当前阶段 HANDOFF.md"]
+    C --> C5["当前阶段 PRD"]
+    C --> C6["当前阶段技术方案"]
+    C --> C7["当前阶段测试计划"]
 
     C5 --> D["IMPLEMENTATION_PLAN.md"]
     C6 --> D
     C7 --> D
 
     D --> E["product-validate"]
-    E --> E1["Check Terminology, Boundaries, and Contradictions"]
-    E --> E2["Write Back to DESIGN / PRD / Technical / ADR When Needed"]
+    E --> E1["检查术语、边界和矛盾"]
+    E --> E2["需要时回写 DESIGN / PRD / 技术方案 / ADR"]
 
-    E --> F["Implementation"]
-    F --> G["Verification / Testing"]
+    E --> F["实现"]
+    F --> G["验证与测试"]
     G --> H["ACCEPTANCE.md"]
-    H --> I["Update Phase HANDOFF"]
-    I --> J["Update CURRENT_HANDOFF.md"]
+    H --> I["更新阶段 HANDOFF"]
+    I --> J["更新 CURRENT_HANDOFF.md"]
 
-    J --> K{"Another Phase?"}
-    K -->|Yes| C
-    K -->|No| L["Project Complete"]
+    J --> K{"还有下一个阶段吗？"}
+    K -->|有| C
+    K -->|没有| L["项目完成"]
 ```
 
-These three product-oriented skills should connect through artifact contracts, not through vague intuition:
+这三个面向产品的技能应该通过产出物约定来衔接，而不是靠模糊的直觉：
 
 - `product-explore`
-  - Use when the idea is still fuzzy or the user named a solution too early.
-  - Output: `Product Brief`.
-  - Does not directly mutate execution-state documents such as `CURRENT_HANDOFF.md`.
+  - 想法还比较模糊，或者用户过早地说出了某个方案时使用。
+  - 产出：`Product Brief`。
+  - 不直接修改 `CURRENT_HANDOFF.md` 这类记录执行状态的文档。
 - `product-plan`
-  - Use when the direction is clear enough to become durable planning artifacts.
-  - Output: a planning stack for serious multi-phase work, centered on the current or next phase package and aligned with `DESIGN.md`, roadmap, `CURRENT_HANDOFF.md`, phase handoffs, PRDs, technical designs, test plans, `IMPLEMENTATION_PLAN.md`, and `ACCEPTANCE.md`.
-  - Treats `Product Brief` as upstream input, not as current execution state.
+  - 方向已经清晰，可以形成长期维护的规划文档时使用。
+  - 产出：一套面向严肃多阶段工作的规划文档，围绕当前或下一个阶段包，并与 `DESIGN.md`、路线图、`CURRENT_HANDOFF.md`、各阶段交接文档、PRD、技术方案、测试计划、`IMPLEMENTATION_PLAN.md` 和 `ACCEPTANCE.md` 对齐。
+  - 把 `Product Brief` 当作上游输入，不当作当前的执行状态。
 - `product-validate`
-  - Use after planning and before implementation, or before a major replan.
-  - Challenges the existing plan or phase package against docs, code, terminology, and decision boundaries.
-  - Can propose document repairs and ADR-worthy decisions, but does not directly take over current-phase execution state.
+  - 在规划之后、实现之前使用，或在大幅重新规划之前使用。
+  - 用文档、代码、术语和决策边界去检验现有的规划或阶段包。
+  - 可以提出文档修正意见和值得记入 ADR 的决策，但不直接接管当前阶段的执行状态。
 
-The most common path is:
+最常见的路径是：
 
-1. Recover the real product problem until it becomes a usable `Product Brief`
-2. Turn that brief into a planning stack centered on the current or next phase package
-3. Use `product-validate` to challenge terminology, code, and decision boundaries
-4. Hand off to implementation only after the plan is coherent enough
+1. 还原真实的产品问题，直到得到一份可用的 `Product Brief`
+2. 把这份简报变成围绕当前或下一个阶段包的规划文档
+3. 用 `product-validate` 检验术语、代码和决策边界
+4. 规划足够连贯之后，再交给实现
 
-### Document Layers
+### 文档分层
 
-`product-plan` uses a layered document model as its working model, not as its product identity. The key distinction is not "one folder per phase" versus "one folder per document type", but **which layer owns which kind of truth** around the phase package and current execution state.
+`product-plan` 把分层的文档模型当作工作模型，而不是它的产品定位。关键区别不在于「一个阶段一个文件夹」还是「一种文档一个文件夹」，而在于**围绕阶段包和当前执行状态，哪一层负责哪一类事实**。
 
 - `DESIGN.md`
-  - Holds durable product judgment and long-lived design direction.
-  - Best kept at the repository root so it remains visibly distinct from phase and reference docs.
+  - 保存长期有效的产品判断和设计方向。
+  - 最好放在仓库根目录，这样它能和阶段文档、参考文档明显区分开。
 - `docs/roadmap/PROJECT_DEVELOPMENT_PLAN.md`
-  - Holds phase sequence, exit conditions, and prerequisites.
+  - 保存阶段的先后顺序、退出条件和前置条件。
 - `docs/context/CURRENT_HANDOFF.md`
-  - Holds current execution state: active phase, active branch, next work, and verification commands.
+  - 保存当前的执行状态：进行中的阶段、当前分支、下一步工作和验证命令。
 - `docs/phases/phase-XX-<slug>/HANDOFF.md`
-  - Holds operational handoff information for one phase.
-- `docs/prd/`, `docs/technical/`, `docs/testing/`
-  - Hold phase requirements, architecture contracts, and test strategy.
+  - 保存某一个阶段的交接信息。
+- `docs/prd/`、`docs/technical/`、`docs/testing/`
+  - 分别保存各阶段的需求、架构约定和测试策略。
 - `docs/phases/phase-XX-<slug>/IMPLEMENTATION_PLAN.md`
-  - Holds execution slicing and delivery order for the current phase. It is not a second technical design.
+  - 保存当前阶段的执行拆分和交付顺序。它不是第二份技术方案。
 - `docs/phases/phase-XX-<slug>/ACCEPTANCE.md`
-  - Holds phase-close evidence: commands, results, artifacts, commits, and residual risk.
+  - 保存阶段收尾的证据：执行过的命令、结果、产出物、提交和残余风险。
 - `docs/adr/`
-  - Holds cross-phase decisions worth preserving long term.
+  - 保存值得长期保留的跨阶段决策。
 
-The usual planning-document build order is:
+规划文档通常按下面的顺序建立：
 
 1. `DESIGN.md`
-2. roadmap
-3. Runtime entrypoint such as `AGENTS.md` or `CLAUDE.md`
+2. 路线图
+3. 运行时入口文件，例如 `AGENTS.md` 或 `CLAUDE.md`
 4. `docs/context/CURRENT_HANDOFF.md`
-5. Current phase `HANDOFF.md`
-6. Current phase PRD, technical design, and test plan
-7. Current phase `IMPLEMENTATION_PLAN.md`
-8. Current phase `ACCEPTANCE.md`
+5. 当前阶段的 `HANDOFF.md`
+6. 当前阶段的 PRD、技术方案和测试计划
+7. 当前阶段的 `IMPLEMENTATION_PLAN.md`
+8. 当前阶段的 `ACCEPTANCE.md`
 
-Future phases should usually stay coarse in the roadmap until they are close enough to implement. Unless there is a strong reason, do not fully write every future phase PRD, technical design, and implementation plan up front.
+未来的阶段在路线图里通常只需要保持粗略，直到它接近可以实现为止。除非有充分的理由，不要提前把每个未来阶段的 PRD、技术方案和实现计划都完整写出来。
 
 ```mermaid
 flowchart TD
-    A["PRD"] --> A1["Defines What to Build"]
-    A --> A2["Defines Who It Is For"]
-    A --> A3["Defines Boundaries and Success Criteria"]
+    A["PRD"] --> A1["定义做什么"]
+    A --> A2["定义为谁而做"]
+    A --> A3["定义边界和成功标准"]
 
-    B["Technical Design"] --> B1["Defines How the System Is Designed"]
-    B --> B2["Defines Modules / Interfaces / Data Structures"]
-    B --> B3["Defines Technical Constraints and Trade-offs"]
+    B["技术方案"] --> B1["定义系统如何设计"]
+    B --> B2["定义模块、接口、数据结构"]
+    B --> B3["定义技术约束和取舍"]
 
     A --> C["IMPLEMENTATION_PLAN"]
     B --> C
-    C --> C1["Breaks Design into Executable Steps"]
-    C --> C2["Orders the Work"]
-    C --> C3["Defines How Each Step Is Verified"]
+    C --> C1["把设计拆成可执行的步骤"]
+    C --> C2["安排工作顺序"]
+    C --> C3["定义每一步如何验证"]
 
-    C --> D["Implementation and Testing"]
+    C --> D["实现与测试"]
     D --> E["ACCEPTANCE"]
 
-    E --> E1["Records Whether Exit Criteria Were Met"]
-    E --> E2["Records Which Commands Actually Ran"]
-    E --> E3["Records Results / Artifacts / Residual Risk"]
+    E --> E1["记录退出条件是否满足"]
+    E --> E2["记录实际执行了哪些命令"]
+    E --> E3["记录结果、产出物和残余风险"]
 
-    A -.answers.-> X["Why Build It"]
-    B -.answers.-> Y["How to Design It"]
-    C -.answers.-> Z["How to Deliver It"]
-    E -.answers.-> W["Was It Actually Completed"]
+    A -. 回答 .-> X["为什么要做"]
+    B -. 回答 .-> Y["怎么设计"]
+    C -. 回答 .-> Z["怎么交付"]
+    E -. 回答 .-> W["是否真的做完了"]
 ```
 
-## Development Workflow
+## 开发工作流
 
-`devflow-tasks -> devflow-design -> devflow-schedule -> devflow-api -> devflow-handoff -> implementation`
+`devflow-tasks -> devflow-design -> devflow-schedule -> devflow-api -> devflow-handoff -> 实现`
 
 ```mermaid
 flowchart TD
-    A["PRD + Meeting Conclusions"] --> B["devflow-tasks"]
-    B --> B1["Task Breakdown"]
+    A["PRD 与会议结论"] --> B["devflow-tasks"]
+    B --> B1["任务拆分"]
 
     B1 --> C["devflow-design"]
-    C --> C1["Technical Design"]
-    C --> C2["Confirmation List"]
+    C --> C1["技术方案"]
+    C --> C2["待确认清单"]
 
     C1 --> D["devflow-schedule"]
     C2 --> D
-    D --> D1["Schedule Matrix"]
+    D --> D1["排期矩阵"]
 
     D1 --> E["devflow-api"]
-    E --> E1["API Document"]
+    E --> E1["接口文档"]
 
     E1 --> F["devflow-handoff"]
-    F --> F1["Task Cards"]
-    F1 --> G["Implementation"]
+    F --> F1["任务卡"]
+    F1 --> G["实现"]
     G --> G1["code-self-review"]
-    G1 --> H["Acceptance, Tests, And Document Write-Back"]
+    G1 --> H["验收、测试与文档回写"]
 ```
 
 - `devflow`
-  - Is the only skill in this series you talk to. It reads the project index (`{项目}-流程索引.md`) to decide the stage and which upstream documents are missing or stale.
-  - Calls the stage skill for you, so you do not need to choose one.
-- `devflow-tasks`, `devflow-design`, `devflow-schedule`, `devflow-api`
-  - Produce the documents of their own stage in order and do not skip a missing upstream document.
+  - 是这个系列里唯一需要你直接对话的技能。它读取项目索引（`{项目}-流程索引.md`）来判断当前阶段，以及缺少或可能过期哪些上游文档。
+  - 它会替你调用对应阶段的技能，你不需要自己选。
+- `devflow-tasks`、`devflow-design`、`devflow-schedule`、`devflow-api`
+  - 按顺序产出各自阶段的文档，上游文档缺失时不会跳过。
 - `devflow-handoff`
-  - Connects those documents to whoever writes the code. It does not write code.
+  - 把这些文档和写代码的执行者衔接起来。本技能不写代码。
 - `code-self-review`
-  - Runs before you commit or announce that the work is done, after the tests pass.
+  - 在测试通过之后、提交代码或宣告完成之前执行。
 
-Three reporting and handoff skills sit next to this workflow:
+这个工作流旁边还有三个负责交接和汇报的技能：
 
-- `session-handoff` saves or restores the context of a project across models and sessions. It keeps one handoff document per project under `~/.agents/session-handoffs/`.
-- `weekly-report` writes a weekly report for management from that week's `session-handoff` documents, supplemented by Feishu documents and meetings.
-- `progress-report` reports completion percentage and blockers per project from the latest PRD and the code. It is not a weekly report.
+- `session-handoff` 在不同的模型和会话之间保存或恢复一个项目的上下文。每个项目在 `~/.agents/session-handoffs/` 下只保留一份交接文档。
+- `weekly-report` 根据当周的 `session-handoff` 交接文档，辅以飞书文档和会议，写出给领导看的周报。
+- `progress-report` 根据最新的 PRD 和代码，按项目汇报完成度和卡点。它不是周报。
 
-## Skill Workflow
+## 技能工作流
 
-`skill-maintain` handles independent single-skill audit and repair. `skill-governance-escalation` handles auto-audit plus optional upward recursion when a concrete issue may have a reusable upstream cause. `skill-improve` raises the ceiling of a skill whose kernel is right.
+`skill-maintain` 负责对单个 skill 进行独立的审计和修复。`skill-governance-escalation` 负责自动审计，并在一个具体问题可能有可复用的上游原因时，选择是否向上升级。`skill-improve` 负责提高一个内核正确的 skill 的上限。
 
 ```mermaid
 flowchart TD
-    A["One Existing Skill Needs Audit Or Repair"] --> B["skill-maintain"]
-    B --> B1["Independent Single-Skill Findings"]
-    B --> B2{"Upstream-Check Candidate?"}
-    B2 -->|No| C["Local Repair Or Audit Report"]
-    B2 -->|Yes, And Governance Review Is Useful| D["skill-governance-escalation"]
+    A["一个已有 skill 需要审计或修复"] --> B["skill-maintain"]
+    B --> B1["单个 skill 的独立发现"]
+    B --> B2{"是需要核查上游的候选吗？"}
+    B2 -->|否| C["本地修复或审计报告"]
+    B2 -->|是，且值得做治理评审| D["skill-governance-escalation"]
 
-    E["Concrete Issue With Unclear Durable Fix Layer"] --> D
-    D --> D1["Auto-Audit Findings First"]
-    D --> D2["Escalate Only Reusable Candidates"]
-    D --> D3["Immediate Local Fix Locus + Durable Upstream Fix Locus"]
+    E["具体问题，但不确定该在哪一层做持久修复"] --> D
+    D --> D1["先自动审计并给出发现"]
+    D --> D2["只升级可复用的候选"]
+    D --> D3["即时的本地修复位置 + 持久的上游修复位置"]
 
-    D3 --> F["skill-referee / skill-architect / skill-maintain / project workflow / runtime constraint note"]
+    D3 --> F["skill-referee / skill-architect / skill-maintain / 项目工作流 / 运行时约束说明"]
 ```
 
-These governance skills solve different layers of the same problem:
+这些治理类技能解决的是同一个问题的不同层面：
 
-- native `skill-creator` or equivalent initializer
-  - Use when the main job is to create or scaffold a skill bundle quickly.
-  - Output: a created skill folder or a generic starting bundle.
-  - It may consume a frozen enough build brief when one already exists; it does not define the protocol and it does not replace kernel-first design for a reusable skill.
+- 原生 `skill-creator` 或同类初始化器
+  - 主要任务是快速创建或搭出一个 skill 包时使用。
+  - 产出：一个建好的 skill 目录，或一个通用的起始包。
+  - 已经有一份足够稳定的 build brief 时，它可以按这份 brief 来初始化；但它不定义协议，也不能替代「先定内核」的设计。
 
 - `skill-governance-escalation`
-  - Use when a concrete issue should trigger an explicit governance review.
-  - Output: findings, layer classification, upstream status, abstract failure mode, escalation judgment, immediate local fix locus, durable upstream fix locus, governance-note action, and routing guidance.
-  - It auto-audits first, then escalates only the findings that warrant reusable upstream repair, and it can emit durable governance candidates without polluting project repos or skill bundles.
+  - 一个具体问题应当触发一次明确的治理评审时使用。
+  - 产出：发现、层级归类、上游状态、抽象后的失败模式、升级判断、即时本地修复位置、持久上游修复位置、治理记录动作和路由建议。
+  - 它先自动审计，只升级那些值得做可复用上游修复的发现，并且能在不污染项目仓库或 skill 包的前提下提出可持久保存的治理候选。
 
 - `skill-referee`
-  - Use when 2 or more skills may plausibly own the same request and you need metadata-first owner arbitration for ambiguous ownership before redesign or repair.
-  - Output: `Primary Owner`, `Do Not Use`, and a handoff rule for the situation being judged.
-  - Best used before redesigning one specific skill when the real uncertainty is still who should own the work.
+  - 两个或更多 skill 都可能负责同一个请求，需要在重新设计或修复之前先裁决归属时使用。
+  - 产出：`Primary Owner`（主责技能）、`Do Not Use`（不该用的技能），以及针对当前情况的交接规则。
+  - 当真正不确定的是「这件事该归谁」时，先在重新设计某个具体 skill 之前用它。
 - `skill-architect`
-  - Use when the boundary is already clear and the remaining question is how to lock one skill's kernel before any structure work.
-  - Output: the kernel sentence, trigger boundary, first move, strongest thing, and not-this-skill boundary, followed by the minimal shape. A simple skill stops there; a complex one also gets component decisions, do-not-add rules, a validation starter, and an initializer handoff as a build brief.
-  - This is the pre-create enhancer: the right place to freeze what a downstream initializer should initialize and what it should not invent. Validation support, canonical examples, wrapper examples, and repo-local proof stay subordinate to that brief-owner role.
+  - 边界已经清楚，剩下的问题是如何在做任何结构工作之前先锁定一个 skill 的内核时使用。
+  - 产出：内核句、触发边界、第一步、最强项和「不是本 skill」边界，然后是最小形态。简单的 skill 到此为止；复杂的 skill 还会得到组件决策、禁止添加清单、验证起点和给初始化器的交接说明，合起来就是一份 build brief。
+  - 它是创建之前的增强步骤：在这里定下游初始化器应该初始化什么、不应该自行发明什么。验证支持、标准示例、封装示例和仓库内的验证，都服从于这个「负责 build brief」的角色。
 - `skill-maintain`
-  - Use when one existing skill has drift and needs repair without redefining its role or kernel.
-  - Output: a default `maintenance verdict` covering the drift diagnosis, repair depth, the maintain-versus-redesign call, any handoff, proof, and residual risk.
-  - It repairs what hurts first-read usability most: a kernel that is still implicit, a vague trigger, a hard-to-find first move, a missing boundary, or a dominant path that appears too late.
-  - It stays independently usable even if no higher-layer governance review workflow is available in the current environment.
-  - This is not the right tool for deciding whether multiple skills should be split, merged, or rerouted from scratch, for redefining one skill's role or build brief protocol from scratch, or for turning one local repair into a multi-layer governance review.
+  - 一个已有 skill 出现漂移，需要在不重新定义其角色或内核的前提下修复时使用。
+  - 产出：默认给出一份 `maintenance verdict`（维护结论），包含漂移诊断、修复深度、「维护还是重新设计」的判断、必要的交接、验证证据和残余风险。
+  - 它优先修复最影响首次阅读可用性的问题：内核仍然隐晦、触发模糊、第一步难找、边界缺失，或者主要路径出现得太晚。
+  - 即使当前环境里没有更高层的治理评审工作流，它也可以独立使用。
+  - 它不适合用来判断多个 skill 是否应该拆分、合并或重新划分职责，不适合从头重新定义一个 skill 的角色或 build brief 协议，也不适合把一次局部修复变成多层的治理评审。
 - `skill-improve`
-  - Use when a skill works as designed but could be better, and real usage feedback shows where.
-  - Output: a feedback signal with its dimension and evidence, a targeted change, and a way to verify the improvement.
-  - It only raises the ceiling. A broken baseline goes to `skill-maintain`, and a kernel or shape that must change goes to `skill-architect`.
+  - 一个 skill 按设计正常运行，但还可以做得更好，并且实际使用的反馈指出了改进空间时使用。
+  - 产出：带维度和证据的反馈信号、有针对性的改动，以及验证改进效果的方法。
+  - 它只提高上限。基线坏了交给 `skill-maintain`，内核或形态必须改变交给 `skill-architect`。
 
-The most common skill-management paths are:
+最常见的技能管理路径是：
 
-1. If one existing skill has drift and needs repair without redefining its role or kernel, use `skill-maintain`.
-2. If that repair-first audit reveals a suspected reusable upstream cause, optionally escalate with a higher-layer governance review workflow.
-3. If the main job is generic initialization or quick scaffolding, start with a native creator or other initializer workflow.
-4. If the real problem is ambiguous ownership or handoff between skills, use `skill-referee` to settle owner arbitration first.
-5. Once that ownership question is clear, use `skill-architect` to lock the kernel first, produce the build brief, and freeze the minimal shape.
-6. Hand that brief to a native creator, manual bootstrap flow, or repo-local initializer without reopening the kernel.
-7. If the created skill later drifts, use `skill-maintain` to repair that drift without silently redefining the brief.
-8. If the skill does what it should but could be better, use `skill-improve` to act on usage feedback without overturning the kernel.
+1. 一个已有 skill 出现漂移，需要在不重新定义其角色或内核的前提下修复，用 `skill-maintain`。
+2. 如果这次以修复为先的审计发现了可能可复用的上游原因，可以选择用更高层的治理评审工作流向上升级。
+3. 如果主要任务是通用的初始化或快速搭建，从原生创建器或其他初始化器工作流开始。
+4. 如果真正的问题是多个 skill 之间归属不清或交接不清，先用 `skill-referee` 裁决归属。
+5. 归属问题清楚之后，用 `skill-architect` 先锁定内核，产出 build brief，并定下最小形态。
+6. 把这份 brief 交给原生创建器、手动搭建流程或仓库内的初始化器，不再重新讨论内核。
+7. 如果建好的 skill 之后出现漂移，用 `skill-maintain` 修复，不悄悄改变原定的 brief。
+8. 如果 skill 该做的都做到了，但还可以更好，用 `skill-improve` 根据使用反馈改进，不推翻内核。
 
-This bundle does not try to make generic prompts such as "help me make a skill" route to `skill-architect` by default. If those prompts still hit a generic skill creator first, that is expected rather than a defect in this bundle.
+这套技能并不试图让「帮我做一个 skill」这类通用请求默认路由到 `skill-architect`。如果这类请求仍然先命中通用的 skill 创建器，这是预期行为，不是这套技能的缺陷。
 
-Follow-up note: if repeated evidence later shows that one initializer class cannot safely consume the brief, treat that as an upstream integration candidate or governance candidate rather than silently turning this repo into a fork of that initializer.
+补充说明：如果之后反复有证据表明某一类初始化器无法安全地使用这份 brief，应把它当作一个上游集成候选或治理候选来处理，而不是悄悄把这个仓库变成那个初始化器的一个分支。
 
-### Companion Format Files
+### 配套格式文件
 
-Many mature skills use companion format files in `references/` for repeated high-value artifact shapes such as product briefs, handoffs, acceptance evidence, or ADRs.
+许多成熟的 skill 会在 `references/` 里放配套的格式文件，用来约定反复出现、价值较高的产出物形态，例如产品简报、交接文档、验收证据或 ADR。
 
-The rule of thumb is:
+经验法则是：
 
-- use `skill-architect` to decide whether a format file should exist
-- use `skill-maintain` to check whether a format file is missing, bloated, vague, ritualized, or drifted from the parent skill while keeping the parent skill's role and kernel stable
+- 用 `skill-architect` 判断是否应该存在某个格式文件
+- 用 `skill-maintain` 检查某个格式文件是否缺失、臃肿、含糊、流于形式，或者偏离了它的主 skill，同时保持主 skill 的角色和内核不变
 
-High-quality format files should stay short, define when to use them, define when not to use them, distinguish required structure from optional detail, and stay aligned with the parent skill's artifact contract.
+高质量的格式文件应当保持简短，写明什么时候用、什么时候不用，区分必需的结构和可选的细节，并与主 skill 的产出物约定保持一致。
 
-## Install
+## 安装
 
-Clone this repository:
+克隆本仓库：
 
 ```bash
 git clone git@github.com:ccomma/skills.git
 cd skills
 ```
 
-Install to a specific skill directory:
+安装到指定的技能目录：
 
 ```bash
 ./scripts/install.sh --target ~/.agents/skills
@@ -287,7 +287,7 @@ Install to a specific skill directory:
 ./scripts/install.sh --target ~/.cc-switch/skills
 ```
 
-Install by profile:
+按 profile 安装：
 
 ```bash
 ./scripts/install.sh --profile codex
@@ -295,23 +295,23 @@ Install by profile:
 ./scripts/install.sh --profile cc-switch
 ```
 
-Default install uses the Codex-style target:
+默认安装到 Codex 风格的目标目录：
 
 ```bash
 ./scripts/install.sh
 ```
 
-Install to every known target directory that already exists on this machine:
+安装到本机上已经存在的每一个已知目标目录：
 
 ```bash
 ./scripts/install.sh --all
 ```
 
-The installer creates symlinks from the target skill directory to this repository. It does not overwrite existing non-symlink skill directories. If a target already has one of these skills as a real directory, back it up or remove it before installing.
+安装脚本会在目标技能目录下创建指向本仓库的软链接，不会覆盖已有的非软链接技能目录。如果目标目录里已经有某个技能的真实目录，请先备份或删除它，再安装。
 
-## Maintenance
+## 维护
 
-Edit skills in this repository:
+在本仓库中按下面的位置编辑技能：
 
 ```text
 skills/<skill-name>/SKILL.md
@@ -320,32 +320,32 @@ skills/<skill-name>/agents/openai.yaml
 skills/<skill-name>/scripts/
 ```
 
-`agents/openai.yaml` is optional, but when present it should stay aligned with the skill name, display name, and default prompt.
+`agents/openai.yaml` 是可选的；如果存在，它的技能名、显示名称和默认提示词应当保持一致。
 
-Many skills also use companion format files in `references/` for repeated artifact shapes such as product briefs, handoffs, acceptance evidence, or ADRs. Keep those format files short, explicit about when to use them, and aligned with the parent skill's artifact contract.
+许多 skill 还会在 `references/` 里放配套的格式文件，用来约定反复出现的产出物形态，例如产品简报、交接文档、验收证据或 ADR。这些格式文件要保持简短，写明什么时候使用，并与主 skill 的产出物约定保持一致。
 
-When a skill is renamed, restructured, or given new references or scripts, check the following without a script:
+重命名、重构一个 skill，或者给它新增 reference、script 之后，不依赖脚本，逐项检查：
 
-- The frontmatter `name` equals the directory name.
-- Every local relative link in `SKILL.md` resolves.
-- Every reference file is cited from `SKILL.md` with a load condition.
-- When `agents/openai.yaml` is present, its display name and default prompt match the skill.
+- frontmatter 里的 `name` 与目录名一致。
+- `SKILL.md` 里的每个本地相对链接都能打开。
+- 每个 reference 文件都在 `SKILL.md` 里被引用，并写明了加载条件。
+- 存在 `agents/openai.yaml` 时，它的显示名称和默认提示词与该技能一致。
 
-`skill-architect` ships two scripts for its own output:
+`skill-architect` 自带两个用于校验自身产出的脚本：
 
 ```bash
 ./skills/skill-architect/scripts/check-build-brief.py <build-brief.txt>
 ./skills/skill-architect/scripts/check-runtime-smoke.sh
 ```
 
-The first one validates a build brief written in full mode. The second one runs the runtime smoke harness against a temporary sample.
+第一个脚本校验完整模式下写出的 build brief。第二个脚本用一份临时样例运行冒烟测试。
 
-When installed through symlinks, your local agent runtime reads the same files from this repository, so public maintenance and personal usage do not drift apart.
+通过软链接安装后，本地的 agent 运行时读取的就是本仓库里的同一份文件，公开维护和个人使用不会出现不一致。
 
-## Safety
+## 安全
 
-`scripts/install.sh` only writes to the selected target directory. It does not automatically modify `~/.agents/skills`, `~/.cc-switch/skills`, or any other agent folder unless you explicitly choose that target/profile.
+`scripts/install.sh` 只写入你选定的目标目录。除非你明确选择了相应的目标目录或 profile，它不会自动修改 `~/.agents/skills`、`~/.cc-switch/skills` 或其他任何 agent 目录。
 
-## License
+## 许可证
 
 MIT
