@@ -4,8 +4,6 @@ Load this when the repair shape is not obvious after the repair expansion pass.
 
 Use it as the pattern library for deciding whether to cut, merge, move, or limit the patch.
 
-If the problem is specifically that references are too vague, duplicated, or badly split, load `reference-quality.md`.
-
 ## Failure Modes
 
 For each finding, decide whether it is:

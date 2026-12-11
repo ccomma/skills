@@ -1,148 +1,70 @@
 ---
 name: skill-referee
-description: Use when 2 or more skills may own the same request and you need a metadata-first owner ruling plus handoff rule before deeper redesign or repair.
+description: 当 2 个或多个 skill 可能拥有同一请求时，先按 metadata 裁决谁是 primary owner，再给 handoff rule。Use when 用户要判断多个 skill 的归属、边界冲突、该用哪个 skill。Do not use for 单个 skill 的内核设计、单个 skill 的漂移修复。
 ---
 
 # Skill Referee
 
-Settle ambiguous skill ownership with a metadata-first ruling.
+裁决 2+ 个 skill 的归属不清：先用 metadata 判 owner，再给 handoff rule。不做单个 skill 的内部设计或修复。
 
-This skill exists to decide which skill should own a situation when 2 or more skills look like plausible owners. Its default explicit output is a ruling: `Situation`, `Primary Owner`, `Do Not Use`, `Handoff Rule`, `Why`, and `Residual Uncertainty`.
+## 内核五要素
 
-Use this when the main question is not "what is wrong inside one skill" but "which skill should own this request, and how should the neighboring skills stay out or hand off cleanly."
+- 内核句：当 2+ 个 skill 都可能拥有同一请求时，用 metadata-first 裁决谁是 owner，并给 handoff rule
+- 触发边界：2+ 个 skill 抢边界 / 归属不清，主问题是「该用哪个 skill」
+- 第一步：先确认这是 ownership 问题（不是单个 skill 内部问题），再从 metadata 建 owner map
+- 最强项：metadata-first（先看 description / 排除项 / 输入输出，不 deep-read），避免过度审计
+- 不是本 skill：单 skill 内核设计（skill-architect）、单 skill 漂移（skill-maintain）、candidate 生命周期裁决
 
-If the boundary is already clear and the remaining task is to lock one skill's kernel, build brief, or internal structure, hand off to `skill-architect`.
+## 步骤
 
-If the real task is repairing drift in one existing skill without redefining its role or kernel, hand off to `skill-maintain`.
+1. 确认是 ownership 问题：
+   - 2+ 个 skill 可能拥有同一请求 → 留下
+   - 单个 skill 的内部设计 → 转 skill-architect
+   - 单个 skill 漂移 → 转 skill-maintain
+   - 根因是可复用上游治理 → 转 candidate judgment owner
+2. 从 metadata 建 owner map（先不读正文）：
+   - 读每个候选的 description、trigger 措辞、`Do not use` 排除项、输入输出、touch 的资产、authority 级别
+   - 标记：primary owner / conditional owner / adjacent / wrong owner
+   - 已能裁决就停，直接给 ruling
+3. 仍模糊才 deepen：
+   - 只读最小的正文段（Workflow / Do not use / 输出契约 / 共享资产名）
+   - issue type 只作支撑：hard conflict / trigger overlap / artifact mismatch / responsibility blur / sequence dependency / duplicate-stale / benign adjacency
+   - 优先给 owner ruling + handoff rule + 小 trigger 修改，再考虑 merge / rewrite
+4. fallback shell 仅在值钱时用（用户要 audit / batch / full inventory，或 context 太薄）→ 读 `references/interaction.md`
 
-If the local issue is already clear but the evidence points to a reusable upstream governance cause, hand off to the candidate judgment owner.
+## 输出（ruling）
 
-## Core Rules
-
-- Use the user's latest language for all prose, headings, labels, summaries, and explanations. Keep only skill names, paths, commands, frontmatter keys, option letters, and issue type labels exact.
-- Treat `skill-referee`, `$skill-referee`, and this skill's own path as invocation names, not review targets.
-- Count only target skill names other than `skill-referee` when deciding whether the user specified targets.
-- Start with owner arbitration, not broad audit:
-  - first ask whether 2 or more skills could plausibly own the same situation
-  - if not, hand off instead of forcing a referee workflow
-- Build the first owner map from metadata before deeper reading:
-  - `description`
-  - usage-expansion or trigger-contract wording
-  - visible exclusions such as `Do not use`
-  - inputs, outputs, touched assets, and authority level
-- Do not deep-read full skill bodies until the metadata pass still leaves the ruling ambiguous.
-- If the user names 2 or more target skills, start the owner map directly; do not begin with a menu.
-- If the user names 1 target skill, use it as the anchor, find the most plausible competing owners from metadata, then rule or narrow the comparison.
-- If candidate coordination artifacts are already present, treat them as boundary context only:
-  - `Candidate Closeout` does not authorize lifecycle change here
-  - `Candidate Reconciliation` does not get resolved here
-  - `Governance Escalation` does not get approved here
-  - use them only to clarify whether the real task should stay in owner arbitration or hand off to candidate judgment
-- Load `references/interaction.md` only as a fallback shell:
-  - the user explicitly asks for audit, batch compare, or full inventory
-  - current context is too thin for a direct ruling
-  - explicit cost, scope, or depth selection would materially reduce ambiguity
-
-## Skill Discovery
-
-Discover skills from the narrowest reliable source first:
-
-1. Skills explicitly named or linked by the user.
-2. Skill metadata already available in the current session.
-3. User-provided skill roots or workspace-local skill directories.
-4. Common local skill roots only when needed and accessible.
-5. Additional skill systems only when the user mentions them or metadata suggests a real owner collision.
-
-Do not assume any one agent runtime, directory layout, domain, or skill ecosystem is always present.
-
-## Universal Boundary Signals
-
-Look for ambiguous ownership in domain-neutral responsibilities:
-
-- user intent handled: planning, creation, transformation, analysis, critique, validation, publishing, maintenance
-- lifecycle stage: intake, discovery, planning, execution, review, repair, handoff, closeout
-- inputs and outputs: files, prompts, records, media, data, tasks, decisions, reports, artifacts
-- assets touched: documents, images, videos, code, datasets, configs, notes, trackers, external tools
-- authority level: suggest, draft, edit, execute, install, delete, approve, persist, publish
-- quality responsibility: correctness, style, safety, format, usability, compliance, performance, evidence
-- persistence: temporary output, project files, personal settings, shared knowledge, decision records
-
-Use field-specific terms only when the inspected skills themselves introduce them.
-
-## Workflow
-
-### 1. Confirm that this is an ownership problem
-
-- If multiple skills may own the same request or artifact boundary, stay here.
-- If one skill's role is already chosen and the remaining work is internal redesign, hand off to `skill-architect`.
-- If the issue is single-skill drift, hand off to `skill-maintain`.
-- If the reusable-cause question is more important than the local owner question, hand off to the candidate judgment owner.
-- If the real ambiguity is candidate lifecycle, reconciliation, or governance-escalation gating rather than owner overlap, hand off instead of trying to resolve lifecycle state here.
-
-### 2. Build the owner map from metadata first
-
-For each plausible owner:
-
-1. Read the shortest public trigger contract first.
-2. Read visible exclusions and wrong-scope guidance.
-3. Compare inputs, outputs, touched assets, lifecycle stage, and authority level.
-4. Mark whether the skill looks like:
-   - primary owner
-   - conditional owner
-   - adjacent but not owner
-   - wrong owner
-
-If the ruling is already clear, stop here and issue it.
-
-### 3. Deepen only when the ruling is still ambiguous
-
-- Read only the smallest body sections needed to resolve the owner collision.
-- Prefer boundary-bearing sections such as `Workflow`, `Do not use`, `Process`, output contract wording, and shared artifact names found during metadata triage.
-- Use issue types only as support for the ruling:
-  - `hard conflict`
-  - `trigger overlap`
-  - `artifact convention mismatch`
-  - `responsibility blur`
-  - `sequence dependency`
-  - `duplicate/stale copy`
-  - `benign adjacency`
-- Prefer owner rulings, handoff rules, and small trigger edits before merge or rewrite recommendations.
-- If candidate coordination artifacts are present, keep them as routing context only and do not consume ledger write authority here.
-
-### 4. Use the fallback shell only when it earns its cost
-
-Load `references/interaction.md` only when:
-
-- the user explicitly wants audit, batch comparison, or a full inventory
-- there are too many plausible owners to narrow honestly from the current context
-- an explicit depth, scope, or cost choice is needed before the ruling can be trusted
-
-When the question is how to prove the changed ruling behavior with the cheapest useful live smoke, load `references/runtime-smoke-harness.md` first.
-
-For narrow validation of ruling behavior after deterministic bundle checks, load `references/minimal-smoke-prompts.md`.
-
-## Output
-
-Default to a short ruling in the user's language:
+默认给一个短 ruling（用用户语言）：
 
 ```text
 Situation
-- <the ambiguous ownership situation>
+- <归属不清的情况>
 
 Primary Owner
 - <skill>
 
 Do Not Use
-- <skills that should not own this case>
+- <不该拥有此场景的 skill>
 
 Handoff Rule
-- <when to stay, when to hand off>
+- <何时留下，何时转交>
 
 Why
-- <short evidence from metadata or boundary text>
+- <来自 metadata 或边界文本的简短证据>
 
 Residual Uncertainty
-- <what remains unclear, if anything>
+- <仍不确定的地方，如有>
 ```
 
-If no actionable conflict exists, say so clearly and still explain the clean adjacency or handoff rule.
+没有真实冲突就说清楚，并仍给 clean adjacency 或 handoff rule。
+
+## 确定性校验（机械可查）
+
+- frontmatter `name` 等于目录名
+- SKILL.md 本地相对链接不断链
+- 每个 reference 都被 SKILL.md 引用且带加载条件
+- `agents/openai.yaml`（若有）display_name / default_prompt 与 skill 名一致
+
+## 支持文件
+
+- `references/interaction.md` —— fallback 交互 shell（audit / batch / full inventory 的菜单与 issue types），仅在直接裁决不够时加载
