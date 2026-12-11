@@ -9,10 +9,23 @@ These skills are designed to be small, composable, and easy to install into diff
 - [`product-explore`](./skills/product-explore/SKILL.md): Reframes a fuzzy or prematurely solution-shaped product direction into a problem-shaped `Product Brief` before planning.
 - [`product-plan`](./skills/product-plan/SKILL.md): Turns a planning-ready direction into a durable planning stack centered on the current or next phase package.
 - [`product-validate`](./skills/product-validate/SKILL.md): Stress-tests an existing product plan against docs, terminology, code, and decision boundaries before execution or replanning continues.
-- [`skill-governance-escalation`](./skills/skill-governance-escalation/SKILL.md): Explicitly auto-audits a concrete issue first, classifies it as local-only, provisional candidate, or promote-now, and escalates only the findings that suggest reusable upstream causes.
+- [`skill-governance-escalation`](./skills/skill-governance-escalation/SKILL.md): Auto-audits a concrete issue first, then rules it `local-only`, `provisional candidate`, or `promote now` and routes it to the right repair layer.
 - [`skill-referee`](./skills/skill-referee/SKILL.md): Settles ambiguous skill ownership with metadata-first rulings and clear handoff rules.
-- [`skill-architect`](./skills/skill-architect/SKILL.md): Locks one skill's kernel first, turns it into an initializer-neutral build brief protocol, and only then designs the lightest structure that teaches and protects it so you do not ship a skill that looks complete but has no core.
-- [`skill-maintain`](./skills/skill-maintain/SKILL.md): Repairs drift in one existing skill without redefining its role or kernel, using audit-first checks for portability, language consistency, kernel drift, output contracts, interaction intensity, bundle integrity, authority boundaries, structure, routing, companion format-file opportunities, and token/context cost.
+- [`skill-architect`](./skills/skill-architect/SKILL.md): Locks one skill's kernel first (purpose, trigger boundary, first move, strongest thing, not-this-skill), then picks the minimal shape and decides whether any reference or script earns its place.
+- [`skill-maintain`](./skills/skill-maintain/SKILL.md): Repairs drift in one existing skill with the narrowest fix that restores a clear kernel, trigger, first move, and boundary, without redefining its role or kernel.
+- [`skill-improve`](./skills/skill-improve/SKILL.md): Uses real usage feedback to push a skill from usable to good, raising its ceiling without overturning its kernel.
+- [`devflow`](./skills/devflow/SKILL.md): Single entry point for the devflow series. Reads the project index, decides the current stage from task breakdown to coding handoff, and runs the matching stage skill.
+- [`devflow-tasks`](./skills/devflow-tasks/SKILL.md): Turns a PRD into a task breakdown with numbered, estimable tasks that carry completion criteria, priority, dependencies, and a task card each.
+- [`devflow-design`](./skills/devflow-design/SKILL.md): Writes the technical design from the task breakdown, PRD, meeting conclusions, and existing code, and sorts open questions into a confirmation list.
+- [`devflow-schedule`](./skills/devflow-schedule/SKILL.md): Arranges the tasks into a schedule matrix with weekly goals, milestones, risk buffer, and per-day rows that carry acceptance conditions and dependencies.
+- [`devflow-api`](./skills/devflow-api/SKILL.md): Writes the API document that frontend and backend can develop against: parameters, responses, validation rules, error codes, and examples.
+- [`devflow-handoff`](./skills/devflow-handoff/SKILL.md): Prepares a task card for each row before coding starts, and after each row and batch checks acceptance, tests, self-review, and document write-back. It does not write code.
+- [`code-self-review`](./skills/code-self-review/SKILL.md): Pre-commit review of your own changes, covering dropped return values, side-effect-based validation, duplicate queries, unused imports, mixed responsibilities, and unrelated changes.
+- [`session-handoff`](./skills/session-handoff/SKILL.md): Persists a session to a Markdown handoff document, or restores the latest one so another model or session can continue without rereading the old conversation.
+- [`progress-report`](./skills/progress-report/SKILL.md): Produces a short progress report for management with a completion percentage and a list of blockers, based on the PRD and the code.
+- [`weekly-report`](./skills/weekly-report/SKILL.md): Distills a manager-facing weekly report from session handoff documents and Feishu documents or meetings.
+
+The `devflow-*` skills and most of the workflow skills are written in Chinese and are triggered by Chinese requests.
 
 ## Product Workflow
 
@@ -137,9 +150,52 @@ flowchart TD
     E -.answers.-> W["Was It Actually Completed"]
 ```
 
+## Development Workflow
+
+`devflow-tasks -> devflow-design -> devflow-schedule -> devflow-api -> devflow-handoff -> implementation`
+
+```mermaid
+flowchart TD
+    A["PRD + Meeting Conclusions"] --> B["devflow-tasks"]
+    B --> B1["Task Breakdown"]
+
+    B1 --> C["devflow-design"]
+    C --> C1["Technical Design"]
+    C --> C2["Confirmation List"]
+
+    C1 --> D["devflow-schedule"]
+    C2 --> D
+    D --> D1["Schedule Matrix"]
+
+    D1 --> E["devflow-api"]
+    E --> E1["API Document"]
+
+    E1 --> F["devflow-handoff"]
+    F --> F1["Task Cards"]
+    F1 --> G["Implementation"]
+    G --> G1["code-self-review"]
+    G1 --> H["Acceptance, Tests, And Document Write-Back"]
+```
+
+- `devflow`
+  - Is the only skill in this series you talk to. It reads the project index (`{项目}-流程索引.md`) to decide the stage and which upstream documents are missing or stale.
+  - Calls the stage skill for you, so you do not need to choose one.
+- `devflow-tasks`, `devflow-design`, `devflow-schedule`, `devflow-api`
+  - Produce the documents of their own stage in order and do not skip a missing upstream document.
+- `devflow-handoff`
+  - Connects those documents to whoever writes the code. It does not write code.
+- `code-self-review`
+  - Runs before you commit or announce that the work is done, after the tests pass.
+
+Three reporting and handoff skills sit next to this workflow:
+
+- `session-handoff` saves or restores the context of a project across models and sessions. It keeps one handoff document per project under `~/.agents/session-handoffs/`.
+- `weekly-report` writes a weekly report for management from that week's `session-handoff` documents, supplemented by Feishu documents and meetings.
+- `progress-report` reports completion percentage and blockers per project from the latest PRD and the code. It is not a weekly report.
+
 ## Skill Workflow
 
-`skill-maintain` handles independent single-skill audit and repair. `skill-governance-escalation` handles auto-audit plus optional upward recursion when a concrete issue may have a reusable upstream cause.
+`skill-maintain` handles independent single-skill audit and repair. `skill-governance-escalation` handles auto-audit plus optional upward recursion when a concrete issue may have a reusable upstream cause. `skill-improve` raises the ceiling of a skill whose kernel is right.
 
 ```mermaid
 flowchart TD
@@ -174,14 +230,19 @@ These governance skills solve different layers of the same problem:
   - Output: `Primary Owner`, `Do Not Use`, and a handoff rule for the situation being judged.
   - Best used before redesigning one specific skill when the real uncertainty is still who should own the work.
 - `skill-architect`
-  - Use when the boundary is already clear and the remaining question is how to lock one skill's kernel and turn it into an initializer-neutral build brief before any richer structure work.
-  - Output: the kernel sentence, trigger boundary, first move, strongest thing, wrong-scope sentence, minimal shape, component decisions, do-not-add rules, validation starter, and initializer handoff.
+  - Use when the boundary is already clear and the remaining question is how to lock one skill's kernel before any structure work.
+  - Output: the kernel sentence, trigger boundary, first move, strongest thing, and not-this-skill boundary, followed by the minimal shape. A simple skill stops there; a complex one also gets component decisions, do-not-add rules, a validation starter, and an initializer handoff as a build brief.
   - This is the pre-create enhancer: the right place to freeze what a downstream initializer should initialize and what it should not invent. Validation support, canonical examples, wrapper examples, and repo-local proof stay subordinate to that brief-owner role.
 - `skill-maintain`
   - Use when one existing skill has drift and needs repair without redefining its role or kernel.
-  - Output: a default `maintenance verdict` for focused drift repairs across portability, structure, routing, kernel drift, output contracts, safety, bundle consistency, format-file opportunities, format-file quality, or token cost.
+  - Output: a default `maintenance verdict` covering the drift diagnosis, repair depth, the maintain-versus-redesign call, any handoff, proof, and residual risk.
+  - It repairs what hurts first-read usability most: a kernel that is still implicit, a vague trigger, a hard-to-find first move, a missing boundary, or a dominant path that appears too late.
   - It stays independently usable even if no higher-layer governance review workflow is available in the current environment.
   - This is not the right tool for deciding whether multiple skills should be split, merged, or rerouted from scratch, for redefining one skill's role or build brief protocol from scratch, or for turning one local repair into a multi-layer governance review.
+- `skill-improve`
+  - Use when a skill works as designed but could be better, and real usage feedback shows where.
+  - Output: a feedback signal with its dimension and evidence, a targeted change, and a way to verify the improvement.
+  - It only raises the ceiling. A broken baseline goes to `skill-maintain`, and a kernel or shape that must change goes to `skill-architect`.
 
 The most common skill-management paths are:
 
@@ -192,6 +253,7 @@ The most common skill-management paths are:
 5. Once that ownership question is clear, use `skill-architect` to lock the kernel first, produce the build brief, and freeze the minimal shape.
 6. Hand that brief to a native creator, manual bootstrap flow, or repo-local initializer without reopening the kernel.
 7. If the created skill later drifts, use `skill-maintain` to repair that drift without silently redefining the brief.
+8. If the skill does what it should but could be better, use `skill-improve` to act on usage feedback without overturning the kernel.
 
 This bundle does not try to make generic prompts such as "help me make a skill" route to `skill-architect` by default. If those prompts still hit a generic skill creator first, that is expected rather than a defect in this bundle.
 
@@ -262,14 +324,21 @@ skills/<skill-name>/scripts/
 
 Many skills also use companion format files in `references/` for repeated artifact shapes such as product briefs, handoffs, acceptance evidence, or ADRs. Keep those format files short, explicit about when to use them, and aligned with the parent skill's artifact contract.
 
-Use the deterministic bundle checker when a skill is renamed, restructured, or given new references, scripts, or format files:
+When a skill is renamed, restructured, or given new references or scripts, check the following without a script:
+
+- The frontmatter `name` equals the directory name.
+- Every local relative link in `SKILL.md` resolves.
+- Every reference file is cited from `SKILL.md` with a load condition.
+- When `agents/openai.yaml` is present, its display name and default prompt match the skill.
+
+`skill-architect` ships two scripts for its own output:
 
 ```bash
-./skills/skill-maintain/scripts/check-skill-bundle.sh ./skills/<skill-name> --expected-name <skill-name>
-./skills/skill-maintain/scripts/check-skill-bundle.sh ./skills/<skill-name> --expected-name <skill-name> --policy internal
+./skills/skill-architect/scripts/check-build-brief.py <build-brief.txt>
+./skills/skill-architect/scripts/check-runtime-smoke.sh
 ```
 
-The default `external` policy is suitable for third-party or imported skills. The `internal` policy is stricter and is intended for the skills maintained in this repository.
+The first one validates a build brief written in full mode. The second one runs the runtime smoke harness against a temporary sample.
 
 When installed through symlinks, your local agent runtime reads the same files from this repository, so public maintenance and personal usage do not drift apart.
 
