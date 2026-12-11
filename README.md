@@ -16,7 +16,7 @@
 - [`skill-improve`](./skills/skill-improve/SKILL.md)：根据实际使用的反馈，把 skill 从「能用」推到「好用」，只提高上限，不推翻内核。
 - [`devflow`](./skills/devflow/SKILL.md)：devflow 系列的唯一入口。读取项目索引，判断项目处在从任务拆分到编码交接的哪个阶段，并执行对应阶段的技能。
 - [`devflow-tasks`](./skills/devflow-tasks/SKILL.md)：把 PRD 拆成可以分工、估算和验收的任务拆分，每个任务带编号、完成标准、优先级、依赖和一张任务卡。
-- [`devflow-design`](./skills/devflow-design/SKILL.md)：依据任务拆分、PRD、会议结论和现有代码写技术方案，并把拿不准的事整理成待确认清单。
+- [`devflow-design`](./skills/devflow-design/SKILL.md)：依据任务拆分、PRD、会议结论和现有代码写技术方案，并把拿不准的事整理成待确认清单；用户说「重做大纲」时，取 PRD 全文逐节对照重做，并核对章节引用和漏掉的章节。
 - [`devflow-schedule`](./skills/devflow-schedule/SKILL.md)：把任务排成排期矩阵，包含按周的目标、里程碑和风险缓冲，以及带验收条件和依赖的逐日任务。
 - [`devflow-api`](./skills/devflow-api/SKILL.md)：写出前端能照着开发、后端能照着实现的接口文档：参数、返回数据、校验规则、错误码和示例。
 - [`devflow-handoff`](./skills/devflow-handoff/SKILL.md)：编码前为每一行任务准备任务卡；每做完一行和整批任务后，核对验收、测试、自审和文档回写。本技能不写代码。
