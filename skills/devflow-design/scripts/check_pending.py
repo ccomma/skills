@@ -12,6 +12,7 @@
        开工前定还要有影响的任务、需要谁答复和最晚答复日期
     5. 状态是「已答复」的，答复里要有日期
     6. 分成三段且顺序固定：「待答复」（类型不是接口未提供）、「等外部接口」（类型是接口未提供）、「已结束」
+    7. 还在「待答复」的条目里，有没有 PRD 其实已经写明、或者本组并不涉及的事
 
 没有问题时输出一行统计。统计里「未答复 N 条」这几个字用于填写项目索引的备注，请保持原样。
 退出码：0 表示没有发现问题；1 表示有格式问题或缺项。
@@ -118,6 +119,12 @@ def check(rows, problems):
             problems.append(f'{tag}：状态是「已答复」，答复里要写明答复内容和答复日期')
         if status == '已失效' and not row['答复']:
             problems.append(f'{tag}：状态是「已失效」，要在「答复」一列写明原因')
+        if status == '待答复':
+            if re.search(r'不涉及', row['问题'] + row['默认做法']) and row.get('类型') != '接口未提供':
+                problems.append(f'{tag}：本组不涉及的事不应登记为待确认点，在技术方案里写明由谁负责即可。已经登记的改为「已答复」并写明依据')
+            prd_undecided = re.search(r'PRD[^。；|]{0,30}(待定|未定|没有写|没写|未写|没有说明|没说明|未说明|没有给出|未给出|待确认)', row['来源'] + row['问题'])
+            if not prd_undecided and re.search(r'会上(?:只|没有|没|未)|会议(?:没有|没|未)|没有给出|没给出|未给出|没定|待定', row['问题']) and 'PRD' in row['来源']:
+                problems.append(f'{tag}：问题写的是会议没有给出或待定，来源里又引用了 PRD。回读 PRD 原文：PRD 已经写明的改为「已答复」并写明章节号；会议没有提到不算和 PRD 冲突')
     missing = sorted(set(str(k) for k in range(1, len(rows) + 1)) - seen)
     if missing:
         problems.append(f'编号要从 1 连续编到 {len(rows)}，缺少：{"、".join(missing)}')
