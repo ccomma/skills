@@ -1,6 +1,6 @@
 ---
 name: skill-architect
-description: 创建、设计或重构任何 skill 前先锁定内核五要素，再定最小形态与组件并判断是否加 reference 或 script。Use when 用户要新建、设计或改造一个 skill 时先用本 skill 锁内核，再动手写 SKILL.md。
+description: 创建、设计、重构或修改任何 skill（包括只改几行说明的小改）前先锁定内核五要素，再定最小形态与组件并判断是否加 reference 或 script。Use when 用户要新建、设计、改造或修改一个 skill 时先用本 skill 锁内核，再动手写 SKILL.md。
 ---
 
 # Skill Architect
@@ -19,7 +19,7 @@ description: 创建、设计或重构任何 skill 前先锁定内核五要素，
 
 ## 两条路径
 
-### 轻量模式（默认；适合 `SKILL.md` 单文件的简单 skill）
+### 轻量模式（默认；适合 `SKILL.md` 单文件的简单 skill，以及不改变内核的任何修改）
 
 1. 产出内核五要素。
 2. 定最小形态：默认单 `SKILL.md`，能不加 reference / script 就不加。
@@ -57,7 +57,7 @@ Initializer handoff（Initialize + Do not invent）
 
 ## 边界
 
-- **创建 / 重构 skill 的前置**：任何「新建 / 设计 / 改造 skill」的请求，先跑本 skill 锁内核，再交给 skill-creator / initializer 落地；跳过本 skill 直接写 SKILL.md 属于漏用。
+- **创建 / 重构 / 修改 skill 的前置**：任何「新建 / 设计 / 改造 / 修改 skill」的请求，先跑本 skill 锁内核（修改已有 skill 用轻量模式），再交给 skill-creator / initializer 落地；跳过本 skill 直接写 SKILL.md 属于漏用。
 - **不是本 skill**：去执行 skill 的业务流程本身；给多个 skill 定边界（走 skill-referee）；修一个角色稳定的 skill 的漂移（走 skill-maintain）。
 - **只定架构和 build brief，不做脚手架**：初始化交给下游 initializer，brief 是交接契约。
 

@@ -11,9 +11,9 @@
 - [`product-validate`](./skills/product-validate/SKILL.md)：在继续执行或重新规划之前，用文档、术语、代码和决策边界去检验现有的产品规划。
 - [`skill-governance-escalation`](./skills/skill-governance-escalation/SKILL.md)：先自动审计一个具体问题，再裁决为 `local-only`、`provisional candidate` 或 `promote now`，并把它路由到正确的修复层。
 - [`skill-referee`](./skills/skill-referee/SKILL.md)：当多个 skill 的归属不清时，先按 metadata 裁决归属，并给出清晰的交接规则。
-- [`skill-architect`](./skills/skill-architect/SKILL.md)：先锁定一个 skill 的内核（目的、触发边界、第一步、最强项、「不是本 skill」），再确定最小形态，并判断是否需要加 reference 或 script。
+- [`skill-architect`](./skills/skill-architect/SKILL.md)：新建、重构或修改（包括小改）一个 skill 之前，先锁定它的内核（目的、触发边界、第一步、最强项、「不是本 skill」），再确定最小形态，并判断是否需要加 reference 或 script。
 - [`skill-maintain`](./skills/skill-maintain/SKILL.md)：用最窄的修复，把一个已有 skill 的内核、触发、第一步和边界修回清晰，不重新定义它的角色或内核。
-- [`skill-improve`](./skills/skill-improve/SKILL.md)：根据实际使用的反馈，把 skill 从「能用」推到「好用」，只提高上限，不推翻内核。
+- [`skill-improve`](./skills/skill-improve/SKILL.md)：根据实际使用的反馈，把 skill 从「能用」推到「好用」，只提高上限，不推翻内核。动手前先用 `skill-architect` 确认内核不变，改完做前后对比，并在回复里写明执行情况。
 - [`devflow`](./skills/devflow/SKILL.md)：devflow 系列的唯一入口。读取项目索引，判断项目处在从任务拆分到编码交接的哪个阶段，并执行对应阶段的技能。
 - [`devflow-tasks`](./skills/devflow-tasks/SKILL.md)：把 PRD 拆成可以分工、估算和验收的任务拆分，每个任务带编号、完成标准、优先级、依赖、PRD 出处和一张任务卡。
 - [`devflow-design`](./skills/devflow-design/SKILL.md)：依据任务拆分、PRD、会议结论和现有代码写技术方案，并把拿不准的事整理成待确认清单；任务拆分和技术方案都取 PRD 全文、逐节对照原文来写（第一次写和重做相同），并核对章节引用和漏掉的章节。技术方案写完或改动后，任务拆分、待确认清单和排期矩阵按小节逐节同步，并核对几份文档是否对得上。
@@ -21,7 +21,7 @@
 - [`devflow-api`](./skills/devflow-api/SKILL.md)：写出前端能照着开发、后端能照着实现的接口文档：参数、返回数据、校验规则、错误码和示例。
 - [`devflow-handoff`](./skills/devflow-handoff/SKILL.md)：编码前为每一行任务准备任务卡；每做完一行和整批任务后，核对验收、测试、自审和文档回写。本技能不写代码。
 - [`code-self-review`](./skills/code-self-review/SKILL.md)：提交前回读自己的改动，检查丢弃返回值的调用、借有副作用的方法做校验、重复查询、无用引入、方法职责混杂和夹带无关改动。
-- [`session-handoff`](./skills/session-handoff/SKILL.md)：把会话保存成 Markdown 交接文档，或读取最新的交接文档恢复会话，让另一个模型或会话不用翻旧对话就能接着做。
+- [`session-handoff`](./skills/session-handoff/SKILL.md)：把会话保存成 Markdown 交接文档，或读取指定的交接文档恢复会话（没指定项目时列出全部交接文档供选择），让另一个模型或会话不用翻旧对话就能接着做。
 - [`progress-report`](./skills/progress-report/SKILL.md)：根据 PRD 和代码，产出给上级看的简短进度报告，包含完成度百分比和卡点清单。
 - [`weekly-report`](./skills/weekly-report/SKILL.md)：从会话交接文档以及飞书文档、会议中，提炼出领导视角的周报。
 
@@ -230,7 +230,7 @@ flowchart TD
   - 产出：`Primary Owner`（主责技能）、`Do Not Use`（不该用的技能），以及针对当前情况的交接规则。
   - 当真正不确定的是「这件事该归谁」时，先在重新设计某个具体 skill 之前用它。
 - `skill-architect`
-  - 边界已经清楚，剩下的问题是如何在做任何结构工作之前先锁定一个 skill 的内核时使用。
+  - 边界已经清楚，剩下的问题是如何在做任何结构工作之前先锁定一个 skill 的内核时使用。修改已有 skill（包括只改几行说明的小改）时，同样先用它的轻量模式确认内核和触发边界不变。
   - 产出：内核句、触发边界、第一步、最强项和「不是本 skill」边界，然后是最小形态。简单的 skill 到此为止；复杂的 skill 还会得到组件决策、禁止添加清单、验证起点和给初始化器的交接说明，合起来就是一份 build brief。
   - 它是创建之前的增强步骤：在这里定下游初始化器应该初始化什么、不应该自行发明什么。验证支持、标准示例、封装示例和仓库内的验证，都服从于这个「负责 build brief」的角色。
 - `skill-maintain`
@@ -242,6 +242,7 @@ flowchart TD
 - `skill-improve`
   - 一个 skill 按设计正常运行，但还可以做得更好，并且实际使用的反馈指出了改进空间时使用。
   - 产出：带维度和证据的反馈信号、有针对性的改动，以及验证改进效果的方法。
+  - 动手改文件之前，先用 `skill-architect` 轻量模式确认目标 skill 的内核句和触发边界不变；改完做改动前后的对比验证；最后的回复里写明走了哪些步骤、跳过了哪些。
   - 它只提高上限。基线坏了交给 `skill-maintain`，内核或形态必须改变交给 `skill-architect`。
 
 最常见的技能管理路径是：
