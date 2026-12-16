@@ -1,288 +1,288 @@
-# Skill Maintain Repair Patterns
+# Skill Maintain 修复模式（Skill Maintain Repair Patterns）
 
-Load this when the repair shape is not obvious after the repair expansion pass.
+在修复扩展这一轮之后修复形状仍不清楚时，加载本文件。
 
-Use it as the pattern library for deciding whether to cut, merge, move, or limit the patch.
+把它当作模式库使用，用来决定是删减、合并、移动还是限制补丁。
 
-## Failure Modes
+## 失败模式（Failure Modes）
 
-For each finding, decide whether it is:
+对每一条发现，判断它属于：
 
-- a **single-skill finding** that should stay inside `skill-maintain`
-- an **escalation candidate** that may deserve a later governance pass
+- 应当留在 `skill-maintain` 内部的**单技能发现**
+- 可能值得之后做一轮治理检查的**升级候选**
 
-Do not assume every escalation candidate requires immediate recursion. Local repair may still be enough for the current task.
+不要假设每个升级候选都需要立即递归。对当前任务而言，局部修复可能仍然足够。
 
-Check the reported issue before widening scope:
+在扩大范围之前，先检查被报告的问题：
 
-- **Portability leak**: vendor-specific filenames, private paths, personal workflow names, or local tool assumptions appear as if they were universal rules.
-- **Language inconsistency**: templates, labels, or examples hardcode a human language that should instead follow the user's session language.
-- **Abstraction leak**: neighboring responsibilities are described through concrete private skill names instead of capability categories.
-- **Ownership leak**: the artifact implies ownership over local context, external workflows, or helper layers it does not actually own.
-- **Structure drift**: `SKILL.md` carries content that belongs in `references/`, scripts, or assets; or references have no clear load condition.
-- **Workflow-clarity drift**: the dominant happy path is hard to see, branch cases appear too early, a usage-expansion section absorbs goals instead of trigger guidance, or entrypoint roles are blurred together.
-- **Reference-routing drift**: references are linked inconsistently, load conditions are hard to spot, or the wording in generic references is more concrete than the skill's public abstraction level should allow.
-- **Output-contract drift**: required sections, labels, fields, evidence expectations, or artifact checks are no longer stable.
-- **Interaction-intensity drift**: the skill asks too much, too little, batches poorly, or fails to expand again when risk rises.
-- **Bundle mismatch**: `SKILL.md`, references, scripts, assets, or agent metadata no longer describe the same behavior.
-- **Authority drift**: the skill overreaches, weakens confirmation gates, or blurs analysis versus execution.
-- **Token drift**: the default load is too large, too repetitive, or too eager for the value it protects.
-- **Diluted core**: the skill's strongest behavioral instructions are buried under explanation, while artifact schemas or detailed examples crowd the main entry surface.
-- **Missed format opportunity**: a repeated artifact shape is embedded inline in `SKILL.md` or a generic reference, but the bundle would be clearer and more stable with a companion format file.
-- **Thin-but-correct core**: a core artifact keeps the right boundary but lacks enough judgment or depth to carry its real role.
-- **Helper-layer misplacement**: a helper artifact quietly becomes source of truth for a core layer without being promoted or referenced correctly.
-- **Validation-layer sprawl**: a repair adds another check script, fallback reference, or verification name even though the current validation chain already had a natural owner.
+- **可移植性泄漏**：厂商特定的文件名、私有路径、个人工作流名称或本地工具假设，被当作普遍规则呈现出来。
+- **语言不一致**：模板、标签或示例硬编码了某种人类语言，而本应跟随用户的会话语言。
+- **抽象泄漏**：相邻职责通过具体的私有技能名称来描述，而不是通过能力类别。
+- **属主权泄漏**：artifact 暗示自己对本地上下文、外部工作流或辅助层拥有属主权，而实际上并非如此。
+- **结构漂移**：`SKILL.md` 承载了本应放在 `references/`、脚本或资产中的内容；或者 references 没有明确的加载条件。
+- **工作流清晰度漂移**：主导的主路径难以看清，分支情况出现过早，用法扩展章节吞并了目标而不是触发指引，或者入口角色混在了一起。
+- **reference 路由漂移**：references 的链接方式不一致，加载条件难以发现，或者通用 references 中的措辞比技能公共抽象水平所允许的更具体。
+- **输出契约漂移**：必需的章节、标签、字段、证据期望或 artifact 检查不再稳定。
+- **交互强度漂移**：技能问得过多、过少、分组不当，或者在风险上升时未能再次展开。
+- **bundle 不一致**：`SKILL.md`、references、脚本、资产或 agent metadata 不再描述同一种行为。
+- **权限漂移**：技能越权、削弱确认关卡，或者模糊了分析与执行的区别。
+- **Token 漂移**：相对于它所保护的价值，默认加载量过大、过于重复或过于急切。
+- **内核被稀释**：技能最强的行为指令被埋在解释之下，而 artifact 模式或详细示例挤占了主入口表面。
+- **错失的格式机会**：重复出现的 artifact 形态内嵌在 `SKILL.md` 或通用 reference 中，但若配上配套的格式文件，bundle 会更清晰、更稳定。
+- **正确但单薄的内核**：核心 artifact 保持了正确的边界，但缺乏足够的判断力或深度来承担其真正的角色。
+- **辅助层错位**：辅助 artifact 悄然成为某一核心层的事实来源，却没有被提升或被正确引用。
+- **验证层蔓延**：某次修复又新增了一个检查脚本、fallback reference 或验证名称，尽管当前验证链本来就有天然的属主。
 
-Start with a repair expansion pass before deciding that only one of these dimensions matters.
+在认定只有其中某一个维度重要之前，先做一轮修复扩展。
 
-Typical escalation candidates include:
+典型的升级候选包括：
 
-- repeated findings that keep showing up across skills or repos
-- findings whose durable fix appears to belong in a higher governance rule
-- findings where local repair is clear but reusable prevention still feels unresolved
+- 跨技能或跨仓库反复出现的发现
+- 持久修复看起来应属于更高层治理规则的发现
+- 局部修复很清楚、但可复用的预防仍感觉悬而未决的发现
 
-## Long-Term Maintenance Discipline
+## 长期维护纪律（Long-Term Maintenance Discipline）
 
-Use these rules when the skill is already in a stable long-term maintenance phase:
+当技能已处于稳定的长期维护阶段时，使用这些规则：
 
-- preserve owner boundaries before polishing convenience:
-  - protocol owners should keep owning protocol
-  - helper scripts should keep supporting owned behavior
-  - smoke harnesses should keep proving runtime behavior
-- do not repair drift by promoting support layers:
-  - a helper should not become a new source of truth
-  - a fallback router should not become a new main workflow
-  - a self-check should not become a broad verification umbrella unless its owner job truly changed
-- prefer the existing validation chain over new entrypoints:
-  - if bundle checks, validators, proof helpers, or smoke self-checks already exist, use them in the right order before inventing another named check
-  - if a repair still feels like it needs a brand-new validation layer, stop and ask whether the real issue is redesign pressure
-- treat helper wording drift as real maintenance work, but keep the fix local:
-  - repair the output shape, refusal boundary, or shared parsing logic
-  - do not rename that repair into a new protocol or lifecycle role
+- 先保留属主边界，再打磨便利性：
+  - 协议属主应继续拥有协议
+  - 辅助脚本应继续支撑已归属的行为
+  - smoke 测试装置应继续证明运行时行为
+- 不要通过提升支撑层来修复漂移：
+  - 辅助物不应成为新的事实来源
+  - fallback 路由器不应成为新的主工作流
+  - 自检不应成为宽泛的验证保护伞，除非其属主职责确实发生了变化
+- 优先使用现有验证链，而不是新增入口：
+  - 如果 bundle 检查、验证器、证明辅助或 smoke 自检已经存在，先按正确顺序使用它们，再去发明另一个具名检查
+  - 如果某项修复仍让人觉得需要一个全新的验证层，先停下来，问问真正的问题是否是重设计压力
+- 把辅助物的措辞漂移当作真正的维护工作，但修复要保持在局部：
+  - 修复输出形态、拒绝边界或共享解析逻辑
+  - 不要把这种修复改名为新的协议或生命周期角色
 
-These are maintenance rules, not a new workflow. Keep them inside the existing repair owners.
+这些是维护规则，不是新的工作流。把它们留在现有的修复属主之内。
 
-## Capability Preservation
+## 能力保留（Capability Preservation）
 
-Before changing a skill, identify which capability the current text protects:
+在修改技能之前，先识别当前文本保护的是哪种能力：
 
-- trigger accuracy
-- wrong-scope routing
-- safety and confirmation gates
-- evidence or persistence behavior
-- output or artifact quality
-- user-facing language, labels, tone, and interaction style
-- portability across runtimes and repositories
-- tool ordering or fragile procedural steps
-- recovery behavior when inputs are missing or contradictory
+- 触发准确性
+- 错误范围的路由
+- 安全与确认关卡
+- 证据或持久化行为
+- 输出或 artifact 质量
+- 面向用户的语言、标签、语气和交互风格
+- 跨运行时和跨仓库的可移植性
+- 工具顺序或脆弱的流程步骤
+- 输入缺失或相互矛盾时的恢复行为
 
-Prefer moving important guidance behind explicit load conditions over deleting it.
+对于重要指引，宁可把它移到显式加载条件之后，也不要删除。
 
-## High-Value Repairs
+## 高价值修复（High-Value Repairs）
 
-### 1. Tighten Trigger Language
+### 1. 收紧触发语言（Tighten Trigger Language）
 
-Descriptions should say when the skill should load, not summarize the entire workflow. If the description starts matching ordinary code work or generic editing, narrow it.
+描述应说明技能何时应被加载，而不是概括整个工作流。如果描述开始匹配普通的编码工作或泛泛的编辑，就收窄它。
 
-### 2. Restore Router Discipline
+### 2. 恢复路由纪律（Restore Router Discipline）
 
-Keep in `SKILL.md`:
+保留在 `SKILL.md` 中：
 
-- trigger boundary
-- non-goals and neighboring workflows
-- core rules
-- workflow skeleton
-- explicit load conditions for references, scripts, or assets
-- output shape
+- 触发边界
+- 非目标与相邻工作流
+- 核心规则
+- 工作流骨架
+- 对 references、脚本或资产的显式加载条件
+- 输出形态
 
-Move to `references/`:
+移到 `references/`：
 
-- long checklists
-- fixed menus
-- detailed examples
-- troubleshooting catalogs
-- pressure tests
-- validation templates
+- 长清单
+- 固定菜单
+- 详细示例
+- 故障排查目录
+- 压力测试
+- 验证模板
 
-If the skill feels more like a handbook than a tool, extract repeated artifact shapes into companion reference files and keep the core behavioral instructions near the top.
+如果技能读起来更像一本手册而不是一个工具，就把重复出现的 artifact 形态抽取到配套的 reference 文件中，并把核心行为指令留在顶部附近。
 
-Also check the inverse problem: if a repeated artifact shape appears often enough to drift, but has not yet been split into a companion format file, call that out explicitly instead of waiting for the user to ask for templates.
+也要检查相反的问题：如果某个重复出现的 artifact 形态出现得足够频繁、足以发生漂移，却尚未拆分成配套的格式文件，就明确指出这一点，而不是等用户来索要模板。
 
-For every surviving non-core component, force these challenges:
+对每一个保留下来的非核心组件，强制进行以下质询：
 
-- delete challenge: what exact failure returns if this component disappears
-- merge challenge: what exact collision returns if it merges with its nearest neighbor
-- cost challenge: what maintenance, token, read, or drift cost does it add, and why is that cost worth paying
+- 删除质询：如果这个组件消失，具体会重新出现什么失败
+- 合并质询：如果它与最近的邻居合并，具体会重新出现什么冲突
+- 成本质询：它增加了什么维护成本、token 成本、阅读成本或漂移成本，以及为什么这份成本值得付出
 
-### 2a. Recover Workflow Clarity
+### 2a. 恢复工作流清晰度（Recover Workflow Clarity）
 
-For workflow skills:
+对于工作流技能：
 
-- keep the dominant happy path early and easy to scan
-- move rare branch cases, governance rules, and repair paths behind the main path
-- keep usage-expansion sections limited to trigger situations, wrong-scope boundaries, and neighboring routes
-- move quality goals, token goals, resumability goals, and branch-case policy into rules, workflow, or references
-- separate public orientation, runtime entrypoint, current execution state, and durable long-form context when the skill touches multiple loading layers
+- 把主导的主路径放在前面，并保持易于浏览
+- 把少见的分支情况、治理规则和修复路径移到主路径之后
+- 让用法扩展章节只限于触发情境、错误范围边界和相邻路由
+- 把质量目标、token 目标、可恢复性目标和分支情况策略移到规则、工作流或 references 中
+- 当技能涉及多个加载层时，把公共导览、运行时入口、当前执行状态和持久的长篇上下文分开
 
-If the skill feels like a governance handbook before it feels like a route through work, treat that as a real repair target.
+如果技能给人的感觉先是治理手册、然后才是一条贯穿工作的路线，就把它当作一个真正的修复目标。
 
-### 3. Replace Concrete Neighbor Names
+### 3. 替换具体的邻居名称（Replace Concrete Neighbor Names）
 
-Prefer capability categories such as:
+优先使用能力类别，例如：
 
-- skill design workflow
-- skill boundary workflow
-- documentation and planning workflow
-- code review workflow
+- 技能设计工作流
+- 技能边界工作流
+- 文档与规划工作流
+- 代码审查工作流
 
-Only keep a concrete skill name when it is part of the target skill's public bundle or explicitly supplied by the user.
+只有当具体的技能名称属于目标技能的公共 bundle，或由用户明确提供时，才保留它。
 
-### 4. Normalize User-Facing Language
+### 4. 规范面向用户的语言（Normalize User-Facing Language）
 
-If the skill defines labels, headers, or compact templates, express them as patterns or placeholders unless the target skill intentionally fixes one language for a public artifact. The runtime should speak in the user's session language.
+如果技能定义了标签、标题或紧凑模板，就把它们表达为模式或占位符，除非目标技能有意为公共 artifact 固定一种语言。运行时应使用用户的会话语言。
 
-If the skill emits both public-entry artifacts and internal working artifacts, keep the language strategy explicit rather than letting mixed examples decide it implicitly.
+如果技能既产出公共入口 artifact，又产出内部工作 artifact，就让语言策略保持显式，而不是让混杂的示例隐式决定它。
 
-### 4a. Preserve Trigger-Contract Layering
+### 4a. 保留触发契约的分层（Preserve Trigger-Contract Layering）
 
-Keep these layers distinct:
+保持以下各层彼此区分：
 
-- frontmatter description for the shortest trigger contract
-- usage sections for expanded trigger situations and wrong-scope boundaries
-- workflow sections for process, quality goals, and branch-case policy
+- frontmatter description 用于最短的触发契约
+- usage sections 用于展开的触发情境和错误范围边界
+- workflow sections 用于流程、质量目标和分支情况策略
 
-If one layer starts swallowing the job of another, repair the layering instead of just trimming words.
+如果某一层开始吞并另一层的职责，就修复分层，而不只是删减文字。
 
-### 4b. Repair Reference Routing And Abstraction
+### 4b. 修复 reference 路由与抽象（Repair Reference Routing And Abstraction）
 
-When a skill points to references:
+当技能指向 references 时：
 
-- use a consistent link style for the same kind of reference
-- keep important references one hop from `SKILL.md`
-- describe generic references through artifact categories, not through overly specific local examples
-- keep concrete filenames or domain-specific examples only when they materially clarify the public contract
+- 对同一种 reference 使用一致的链接风格
+- 让重要的 references 距离 `SKILL.md` 只有一跳
+- 通过 artifact 类别来描述通用 references，而不是通过过于具体的本地示例
+- 只有当具体文件名或特定领域的示例能实质性澄清公共契约时，才保留它们
 
-### 5. Trim Without Losing Judgment
+### 5. 在不丢失判断力的前提下精简（Trim Without Losing Judgment）
 
-When token cost is part of the problem:
+当 token 成本是问题的一部分时：
 
-- shorten repeated narration
-- move heavy detail to conditional references
-- add compact mode only when the decision path is low risk
-- keep disputed, safety-sensitive, or persistence-sensitive paths detailed
+- 缩短重复的叙述
+- 把繁重的细节移到按条件加载的 references 中
+- 仅在决策路径风险较低时才添加紧凑模式
+- 对有争议的、安全敏感的或持久化敏感的路径保持详细
 
-### 6. Restore Output Contracts
+### 6. 恢复输出契约（Restore Output Contracts）
 
-When a skill's report shape, required fields, or artifact checks drift, repair the minimum stable contract before changing prose style.
+当技能的报告形态、必需字段或 artifact 检查发生漂移时，先修复最小稳定契约，再改动文字风格。
 
-### 7. Rebalance Interaction Pressure
+### 7. 重新平衡交互压力（Rebalance Interaction Pressure）
 
-If a skill became too chatty or too shallow, repair questioning volume, batching, and recovery behavior without changing the whole interaction profile unless necessary.
+如果技能变得过于啰嗦或过于浅薄，就修复提问量、分组和恢复行为，除非必要，否则不要改变整个交互画像。
 
-### 8. Keep The Bundle In Sync
+### 8. 保持 bundle 同步（Keep The Bundle In Sync）
 
-When a skill is renamed, repurposed, or structurally reorganized, check the whole bundle together:
+当技能被重命名、改用途或在结构上重组时，把整个 bundle 放在一起检查：
 
-- frontmatter and title
+- frontmatter 与标题
 - agent metadata
 - references
-- scripts or assets
-- load conditions back from `SKILL.md`
+- 脚本或资产
+- 从 `SKILL.md` 出发的加载条件
 
-### 9. Preserve Authority Boundaries
+### 9. 保留权限边界（Preserve Authority Boundaries）
 
-If the skill can edit, execute, install, delete, publish, or persist, keep those authority levels explicit. Repairs should not silently remove risky confirmation gates or make execution sound like analysis.
+如果技能可以编辑、执行、安装、删除、发布或持久化，就让这些权限级别保持显式。修复不应悄悄移除有风险的确认关卡，也不应让执行听起来像分析。
 
-### 10. Extract Deterministic Checks
+### 10. 抽取确定性检查（Extract Deterministic Checks）
 
-When part of the repair is repetitive, mechanical, and stable, prefer a local script over natural-language inspection. Good candidates:
+当修复的某一部分是重复、机械且稳定的，优先使用本地脚本而不是自然语言检查。好的候选：
 
-- metadata extraction
-- link and file-existence checks
-- stale-name residue scans
-- bundle consistency summaries
+- metadata 提取
+- 链接与文件存在性检查
+- 过时名称残留扫描
+- bundle 一致性摘要
 
-Keep script output compact so the workflow consumes a summary, not a raw dump.
+保持脚本输出紧凑，让工作流消费的是摘要，而不是原始转储。
 
-Do not read this as permission to create a new check script by default. First ask whether an existing deterministic check already owns that surface.
+不要把这理解成默认可以新建检查脚本的许可。先问一问某个现有的确定性检查是否已经拥有那个表面。
 
-### 11. Recover A Sharp Core Surface
+### 11. 恢复锐利的核心表面（Recover A Sharp Core Surface）
 
-When a skill used to feel decisive and now feels mushy:
+当技能过去感觉果断、现在感觉含糊时：
 
-- move artifact templates into dedicated format references
-- move detailed writeback rules into references with explicit load conditions
-- keep the strongest "what to do" instructions early and compact
-- preserve the hard behavioral edges while trimming explanation
+- 把 artifact 模板移到专门的格式 references 中
+- 把详细的回写规则移到带显式加载条件的 references 中
+- 把最强的“该做什么”指令放在前面并保持紧凑
+- 在删减解释的同时保留硬性的行为边界
 
-### 12. Surface Missed Format Opportunities
+### 12. 揭示被错过的格式机会（Surface Missed Format Opportunities）
 
-When auditing a skill, ask:
+在审计技能时，问：
 
-- Does this workflow repeatedly emit one high-value artifact shape?
-- Is that shape currently described inline instead of through a dedicated format file?
-- Would a weaker model benefit from a stable mini-template?
-- Would extracting the format make the core `SKILL.md` sharper without creating bureaucracy?
+- 这个工作流是否反复产出同一种高价值 artifact 形态？
+- 该形态目前是否是内嵌描述的，而不是通过专门的格式文件描述？
+- 较弱的模型是否会从一个稳定的迷你模板中受益？
+- 抽取格式是否能让核心 `SKILL.md` 更锐利，而不会制造官僚流程？
 
-If yes, recommend a companion format file as a first-class repair option.
+如果答案是肯定的，就推荐配套的格式文件作为一等修复选项。
 
-### 13. Make Repair Depth Explicit
+### 13. 让修复深度显式化（Make Repair Depth Explicit）
 
-For every important dimension, decide whether it needs:
+对每个重要维度，判断它需要：
 
-- no work
-- light wording repair
-- section rewrite
-- reference repair
-- script-assisted repair
-- bundle-wide patch
-- explicit deferral
+- 无需处理
+- 轻度措辞修复
+- 章节重写
+- reference 修复
+- 脚本辅助修复
+- 全 bundle 补丁
+- 显式推迟
 
-This prevents both narrow repairs and over-repairs.
+这既能防止修复过窄，也能防止过度修复。
 
-### 14. Interrogate The Whole Bundle
+### 14. 质询整个 bundle（Interrogate The Whole Bundle）
 
-Do not stop at boundary ownership alone. Ask about each component:
+不要止步于边界属主关系。对每个组件提问：
 
-- what behavior it protects
-- what ambiguity it removes
-- what deterministic work it isolates
-- what artifact contract it stabilizes
-- what cost it adds
+- 它保护什么行为
+- 它消除了什么歧义
+- 它隔离了什么确定性工作
+- 它稳定了什么 artifact 契约
+- 它增加了什么成本
 
-If the component cannot justify its existence beyond "it seems like a useful category", cut, merge, or downgrade it.
+如果该组件除了“它看起来像是一个有用的类别”之外无法证明其存在的合理性，就删减、合并或降级它。
 
-### 15. Keep Validation Layers From Growing Sideways
+### 15. 防止验证层横向膨胀（Keep Validation Layers From Growing Sideways）
 
-When a repair touches validation or helper behavior:
+当修复触及验证行为或辅助行为时：
 
-- ask which existing owner already covers this layer
-- keep helper-to-helper coupling inside the existing helper pair instead of inventing a third mediator
-- keep runtime smoke self-checks focused on runtime smoke
-- keep protocol validation focused on protocol validation
-- if a new file would exist only to restate current repair discipline, merge that discipline back into the current owner
+- 问一问哪个现有属主已经覆盖了这一层
+- 把辅助物之间的耦合保持在现有辅助物配对之内，而不是发明第三个中介
+- 让运行时 smoke 自检专注于运行时 smoke
+- 让协议验证专注于协议验证
+- 如果一个新文件的存在只是为了重述当前的修复纪律，就把该纪律并回当前属主
 
-If the cleanest fix still needs a new owner, that is redesign pressure, not ordinary maintenance.
+如果最干净的修复仍然需要一个新属主，那就是重设计压力，而不是常规维护。
 
-## High-Risk Changes
+## 高风险变更（High-Risk Changes）
 
-Treat these as risky and add explicit regression scenarios:
+把以下变更视为有风险，并添加显式的回归场景：
 
-- broadening or narrowing the frontmatter description
-- removing examples that disambiguate behavior
-- moving mandatory safety or verification rules into optional references
-- replacing a concrete example with a vague generic rule
-- changing a one-question flow into batch mode
-- weakening the output contract while simplifying wording
-- flattening interaction checkpoints so risky branches lose needed pauses
-- leaving renamed or moved files inconsistent across the bundle
-- weakening confirmation gates or execution labels while simplifying wording
-- deepening every dimension because one dimension failed
-- creating a new helper, validation, or reference layer when the repair could have stayed inside an existing owner
-- removing routing guidance for neighboring workflows
-- splitting or merging skills
+- 放宽或收窄 frontmatter description
+- 移除用于消除行为歧义的示例
+- 把强制性的安全规则或验证规则移到可选 references 中
+- 用模糊的通用规则替换具体示例
+- 把一次一问的流程改成批量模式
+- 在简化措辞的同时削弱输出契约
+- 压平交互检查点，使有风险的分支失去必要的停顿
+- 让重命名或移动后的文件在整个 bundle 中处于不一致状态
+- 在简化措辞的同时削弱确认关卡或执行标签
+- 因为某一个维度失败而加深所有维度
+- 在修复本可留在现有属主之内时，新建辅助层、验证层或 reference 层
+- 移除针对相邻工作流的路由指引
+- 拆分或合并技能
 
-## Repair Plan Template
+## 修复方案模板（Repair Plan Template）
 
 ```text
 Target:

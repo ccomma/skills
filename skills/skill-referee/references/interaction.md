@@ -1,113 +1,113 @@
-# Skill Referee Interaction Reference
+# Skill Referee 交互 reference（Skill Referee Interaction Reference）
 
-Load this when the direct metadata-first ruling path is not enough.
+当以 metadata 优先的直接裁决路径不够用时，加载本文件。
 
-This reference is a fallback interaction shell, not the default identity of the skill.
+本 reference 是一个 fallback 交互 shell，而不是该技能的默认身份。
 
-Use it only when:
+仅在以下情况下使用它：
 
-- the user explicitly asks for audit, batch comparison, or full inventory
-- the current context is too thin for a trustworthy owner ruling
-- an explicit scope, cost, or depth choice would materially reduce ambiguity
+- 用户明确要求审计、批量比较或完整盘点
+- 当前上下文过于单薄，不足以做出可信的属主裁决
+- 一次显式的范围、成本或深度选择能实质性减少歧义
 
-If this shell clarifies one primary owner and the remaining task becomes that single skill's kernel, build brief, or internal-structure redesign, stop here and hand off to `skill-architect` instead of continuing the referee workflow.
+如果这个 shell 厘清了一个主要属主，而剩余任务变成了该单一技能的内核、brief 或内部结构重设计，就到此为止，转交给 `skill-architect`，而不是继续 referee 工作流。
 
-## Language Rule
+## 语言规则（Language Rule）
 
-Render every menu, explanation, warning, heading, table header, report label, and choice summary in the user's latest language. Preserve only option letters, skill names, paths, commands, frontmatter keys, and issue type labels exactly. The English labels below define stable semantics, not required display language.
+用用户最新的语言呈现每一个菜单、解释、警告、标题、表头、报告标签和选择摘要。只原样保留选项字母、技能名、路径、命令、frontmatter 键和 issue type 标签。下文的英文标签定义的是稳定的语义，而不是必须使用的显示语言。
 
-Do not echo raw internal phrases such as `Depth B + Strategy F` in the final ruling. Convert selections into localized meaning, for example: `focused depth + combined strategy` translated into the user's language. Option letters may be shown in parentheses only when useful: `<localized meaning> (B)`.
+不要在最终裁决中原样回显 `Depth B + Strategy F` 之类的内部原始短语。把选择转换成本地化的含义，例如：把 `focused depth + combined strategy` 翻译成用户的语言。选项字母仅在有用时才可以在括号中显示：`<localized meaning> (B)`。
 
-## Entry Mode Options
+## 入口模式选项（Entry Mode Options）
 
-Use this menu only when the user did not provide enough owner candidates and still wants an explicit referee workflow.
+仅在用户没有提供足够的属主候选、但仍然想要一个显式的 referee 工作流时，才使用此菜单。
 
-- `A. Anchor skill` — recommended when one skill is already suspect and you want to find the most plausible competing owners.
-- `B. Direct compare` — most precise. Compare 2 or more named skills directly.
-- `C. Smart selection` — recommended when the user knows there is an owner collision but is not sure which cluster to inspect.
-- `D. Full audit` — caution, high token. Inventory all available skills and look for broad owner collisions.
-- `E. Custom concern` — user describes the ownership concern and you map it to a comparison scope.
+- `A. Anchor skill` — 当已经有一个技能可疑、并且想找出最有可能的竞争属主时推荐。
+- `B. Direct compare` — 最精确。直接比较 2 个或更多具名技能。
+- `C. Smart selection` — 当用户知道存在属主冲突、但不确定该检查哪个簇时推荐。
+- `D. Full audit` — 注意，token 消耗高。盘点所有可用技能，并查找大范围的属主冲突。
+- `E. Custom concern` — 用户描述归属方面的顾虑，由你把它映射为一个比较范围。
 
-After presenting these options, stop and wait.
+呈现这些选项之后，停下并等待。
 
-## Anchor Scope Options
+## 锚定范围选项（Anchor Scope Options）
 
-Use after one anchor skill is provided and metadata candidates are found.
+在提供了一个锚定技能并找到了 metadata 候选之后使用。
 
-Show the anchor and candidate list with short owner-collision reasons, then offer:
+展示锚定技能和候选列表，并附上简短的属主冲突原因，然后提供：
 
-- `A. Recommended scope` — recommended, low cost. Compare the anchor with the strongest competing owners.
-- `B. Expanded adjacent scope` — medium cost. Include nearby lifecycle or shared-asset skills that could steal ownership by accident.
-- `C. Duplicate/stale-copy check` — low cost. Check same-name or multi-location copies only.
-- `D. All candidates` — caution, higher cost. Compare every candidate found in this round.
-- `E. Custom list` — user supplies exact skill names or paths.
+- `A. Recommended scope` — 推荐，成本低。把锚定技能与最强的竞争属主进行比较。
+- `B. Expanded adjacent scope` — 成本中等。把可能意外夺取属主权的邻近生命周期技能或共享资产技能包括进来。
+- `C. Duplicate/stale-copy check` — 成本低。只检查同名副本或多位置副本。
+- `D. All candidates` — 注意，成本较高。比较本轮找到的每一个候选。
+- `E. Custom list` — 用户提供确切的技能名或路径。
 
-After presenting these options, stop and wait.
+呈现这些选项之后，停下并等待。
 
-## Smart Scope Options
+## 智能范围选项（Smart Scope Options）
 
-Use after the user chooses smart selection.
+在用户选择 smart selection 之后使用。
 
-Classify metadata into 3-6 ownership scopes. Mark one as recommended. Typical scopes may include project/planning work, repair/governance work, documents/files, research/analysis, automation/tool use, duplicate installs, or other discovered clusters.
+把 metadata 归类为 3-6 个属主范围。把其中一个标记为推荐。典型的范围可以包括项目/规划类工作、修复/治理类工作、文档/文件、研究/分析、自动化/工具使用、重复安装，或其他发现的簇。
 
-Offer:
+提供：
 
-- `A-C. Scope options` — each with skill names, recommendation status, and owner-collision note.
-- `D. Full audit` — caution, high token.
-- `E. Custom list` — user supplies exact skill names or paths.
+- `A-C. Scope options` — 每一项都附带技能名、推荐状态和属主冲突说明。
+- `D. Full audit` — 注意，token 消耗高。
+- `E. Custom list` — 用户提供确切的技能名或路径。
 
-After presenting these options, stop and wait.
+呈现这些选项之后，停下并等待。
 
-## Depth Options
+## 深度选项（Depth Options）
 
-Use once comparison scope is known.
+在比较范围已知之后使用。
 
-- `A. quick` — metadata only; fastest owner ruling attempt.
-- `B. focused` — recommended default; deep-read only likely competing owners.
-- `C. deep` — read selected bodies more fully and inspect references when they carry real boundary semantics.
-- `D. full` — caution, high token; exhaustive review of selected scope.
+- `A. quick` — 仅 metadata；最快的属主裁决尝试。
+- `B. focused` — 推荐默认值；只深读有可能的竞争属主。
+- `C. deep` — 更完整地阅读选中的正文，并在 references 承载真实边界语义时检查它们。
+- `D. full` — 注意，token 消耗高；对选定范围做详尽审查。
 
-## Strategy Options
+## 策略选项（Strategy Options）
 
-These are supplemental lenses for raising or lowering ruling confidence. They are not the default first move.
+这些是用来提高或降低裁决置信度的补充视角。它们不是默认的第一步。
 
-Recommend one strategy or combination before asking. Then offer:
+在提问之前先推荐一种策略或策略组合。然后提供：
 
-- `A. routing` — default recommendation; decide which situation should use which skill and which to keep out.
-- `B. trigger` — inspect trigger contracts and adjacent wording for simultaneous ownership claims.
-- `C. convention` — inspect shared assets, files, directories, task sources, decision records, or agent instruction files.
-- `D. sequence` — inspect lifecycle ordering such as intake -> plan -> create -> review -> validate -> publish.
-- `E. merge-split` — decide whether the skills should merge, split, rename, or stay separate with clearer handoff.
-- `F. combined` — use the recommended lens combination, such as routing + trigger.
-- `G. full` — caution, high token; run all lenses.
+- `A. routing` — 默认推荐；决定哪种情境应使用哪个技能，以及应把哪些排除在外。
+- `B. trigger` — 检查触发契约及相邻措辞，看是否存在同时出现的属主权主张。
+- `C. convention` — 检查共享资产、文件、目录、任务来源、决策记录或 agent 指令文件。
+- `D. sequence` — 检查生命周期顺序，例如 intake -> plan -> create -> review -> validate -> publish。
+- `E. merge-split` — 决定这些技能应当合并、拆分、重命名，还是保持分离但有更清晰的转交。
+- `F. combined` — 使用推荐的视角组合，例如 routing + trigger。
+- `G. full` — 注意，token 消耗高；运行所有视角。
 
-After presenting depth and strategy options, stop and wait unless the user already chose both.
+呈现深度和策略选项之后，停下并等待，除非用户已经两者都选好了。
 
-## Ruling Structure
+## 裁决结构（Ruling Structure）
 
-Render headings, field labels, table headers, and choice summaries in the user's language, preserving only issue type labels and exact skill/path names.
+用用户的语言呈现标题、字段标签、表头和选择摘要，只保留 issue type 标签和确切的技能名/路径名。
 
 ```text
 Situation
-- <the ambiguous ownership situation>
+- <归属不清的情况>
 
 Primary Owner
 - <skill>
 
 Do Not Use
-- <skills that should not own this case>
+- <不应拥有此情形的技能>
 
 Handoff Rule
-- <when to stay, when to hand off>
+- <何时留下，何时转交>
 
 Why
-- <short evidence from metadata or boundary text>
+- <来自 metadata 或边界文本的简短证据>
 
 Residual Uncertainty
-- <what remains unclear, if anything>
+- <仍不确定的地方，如有>
 ```
 
-If the user explicitly asked for audit-style output, you may add:
+如果用户明确要求审计式输出，可以添加：
 
 ```text
 Scope Reviewed
@@ -125,12 +125,12 @@ Findings
    Recommendation: <action>
 ```
 
-## Issue Types
+## 问题类型（Issue Types）
 
-- `hard conflict`: same situation requires incompatible ownership claims
-- `trigger overlap`: multiple skills can fire; routing can fix it
-- `artifact convention mismatch`: shared files, directories, or assets have incompatible ownership rules
-- `responsibility blur`: one skill is absorbing work another should own
-- `sequence dependency`: skills are valid but the ownership depends on ordering
-- `duplicate/stale copy`: same skill exists in multiple paths with divergent behavior
-- `benign adjacency`: related, no ownership change needed
+- `hard conflict`：同一情境要求互不相容的属主权主张
+- `trigger overlap`：多个技能都可能触发；路由可以修复
+- `artifact convention mismatch`：共享文件、目录或资产的属主规则互不相容
+- `responsibility blur`：一个技能正在吸收本应由另一个技能拥有的工作
+- `sequence dependency`：技能本身都有效，但属主关系取决于顺序
+- `duplicate/stale copy`：同一技能存在于多个路径，且行为不一致
+- `benign adjacency`：相关，但无需改变属主关系
