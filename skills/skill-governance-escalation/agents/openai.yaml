@@ -1,4 +1,0 @@
-interface:
-  display_name: "Skill Governance Escalation"
-  short_description: "对一个具体问题做证据驱动的升级裁决。"
-  default_prompt: "Use $skill-governance-escalation 当具体问题真实但持久修复层不确定时。先 auto-audit 证据，再显式裁决为 local-only / provisional candidate / promote now。本地修与上游修分开，报告只是裁决容器。仅 provisional candidate / promote now 写持久治理候选。候选协调需显式 artifact：Candidate Closeout 作 closeout 上下文、Candidate Reconciliation 作重判请求、无 candidate/reconciliation 上下文时 Governance Escalation 是直接改治理的硬门。"

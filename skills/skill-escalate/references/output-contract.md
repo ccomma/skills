@@ -1,6 +1,6 @@
 # Governance Output Contract
 
-Load this when packaging the escalation verdict from `skill-governance-escalation` into its report contract.
+Load this when packaging the escalation verdict from `skill-escalate` into its report contract.
 
 This file defines the verdict-bearing report fields after the skill has already reached an escalation judgment.
 

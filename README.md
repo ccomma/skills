@@ -9,7 +9,7 @@
 - [`product-explore`](./skills/product-explore/SKILL.md)：在规划之前，把模糊的或过早定成某个方案的产品方向，重新表述成以问题为中心的 `Product Brief`。
 - [`product-plan`](./skills/product-plan/SKILL.md)：把已经可以规划的方向，变成围绕当前或下一个阶段包的一套可持续维护的规划文档。
 - [`product-validate`](./skills/product-validate/SKILL.md)：在继续执行或重新规划之前，用文档、术语、代码和决策边界去检验现有的产品规划。
-- [`skill-governance-escalation`](./skills/skill-governance-escalation/SKILL.md)：先自动审计一个具体问题，再裁决为 `local-only`、`provisional candidate` 或 `promote now`，并把它路由到正确的修复层。
+- [`skill-escalate`](./skills/skill-escalate/SKILL.md)：先自动审计一个具体问题，再裁决为 `local-only`、`provisional candidate` 或 `promote now`，并把它路由到正确的修复层。
 - [`skill-referee`](./skills/skill-referee/SKILL.md)：当多个 skill 的归属不清时，先按 metadata 裁决归属，并给出清晰的交接规则。
 - [`skill-architect`](./skills/skill-architect/SKILL.md)：新建、重构或修改（包括小改）一个 skill 之前，先锁定它的内核（目的、触发边界、第一步、最强项、「不是本 skill」），再确定最小形态，并判断是否需要加 reference 或 script。
 - [`skill-maintain`](./skills/skill-maintain/SKILL.md)：用最窄的修复，把一个已有 skill 的内核、触发、第一步和边界修回清晰，不重新定义它的角色或内核。
@@ -195,7 +195,7 @@ flowchart TD
 
 ## 技能工作流
 
-`skill-maintain` 负责对单个 skill 进行独立的审计和修复。`skill-governance-escalation` 负责自动审计，并在一个具体问题可能有可复用的上游原因时，选择是否向上升级。`skill-improve` 负责提高一个内核正确的 skill 的上限。
+`skill-maintain` 负责对单个 skill 进行独立的审计和修复。`skill-escalate` 负责自动审计，并在一个具体问题可能有可复用的上游原因时，选择是否向上升级。`skill-improve` 负责提高一个内核正确的 skill 的上限。
 
 ```mermaid
 flowchart TD
@@ -203,7 +203,7 @@ flowchart TD
     B --> B1["单个 skill 的独立发现"]
     B --> B2{"是需要核查上游的候选吗？"}
     B2 -->|否| C["本地修复或审计报告"]
-    B2 -->|是，且值得做治理评审| D["skill-governance-escalation"]
+    B2 -->|是，且值得做治理评审| D["skill-escalate"]
 
     E["具体问题，但不确定该在哪一层做持久修复"] --> D
     D --> D1["先自动审计并给出发现"]
@@ -220,7 +220,7 @@ flowchart TD
   - 产出：一个建好的 skill 目录，或一个通用的起始包。
   - 已经有一份足够稳定的 build brief 时，它可以按这份 brief 来初始化；但它不定义协议，也不能替代「先定内核」的设计。
 
-- `skill-governance-escalation`
+- `skill-escalate`
   - 一个具体问题应当触发一次明确的治理评审时使用。
   - 产出：发现、层级归类、上游状态、抽象后的失败模式、升级判断、即时本地修复位置、持久上游修复位置、治理记录动作和路由建议。
   - 它先自动审计，只升级那些值得做可复用上游修复的发现，并且能在不污染项目仓库或 skill 包的前提下提出可持久保存的治理候选。

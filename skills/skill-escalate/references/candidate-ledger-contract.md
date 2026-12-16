@@ -207,7 +207,7 @@ Rules:
 
 ```text
 [candidate closeout]
-ledger path: /Users/ccomma/.agents/governance/skill-governance-escalation/GOVERNANCE_CANDIDATES.md
+ledger path: /Users/ccomma/.agents/skill-candidates/CANDIDATES.md
 candidate title: High-breadth skill missing explicit consumption guardrails
 expected current status: open
 ```
@@ -216,7 +216,7 @@ expected current status: open
 
 ```text
 [candidate reconciliation]
-ledger path: /Users/ccomma/.agents/governance/skill-governance-escalation/GOVERNANCE_CANDIDATES.md
+ledger path: /Users/ccomma/.agents/skill-candidates/CANDIDATES.md
 candidate title: High-breadth skill missing explicit consumption guardrails
 reconciliation reason: symptom-shape-changed
 note: local repair changed the concrete symptom shape, so future matching by the original issue may become less reliable

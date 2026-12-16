@@ -1,4 +1,4 @@
-# skill-governance-escalation
+# skill-escalate
 
 > 对一个具体问题做证据驱动的升级裁决：留在本地、记为可复用候选、或升级为持久上游修复。
 

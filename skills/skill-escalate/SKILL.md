@@ -1,9 +1,9 @@
 ---
-name: skill-governance-escalation
+name: skill-escalate
 description: 对一个具体问题做证据驱动的升级裁决——留在本地、记为可复用候选、或升级为持久上游修复。当局部症状真实、但持久修复层仍不确定，需要判断该在哪一层修时使用。不适用于单个 skill 的漂移修复、多个 skill 的边界冲突、设计新 skill。
 ---
 
-# Skill Governance Escalation
+# Skill Escalate
 
 把一个具体问题压缩成一个明确的升级裁决，并路由到正确的修复层，不过度抽象。裁决三态：`local-only` / `provisional candidate` / `promote now`。
 
