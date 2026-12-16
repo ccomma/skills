@@ -1,6 +1,6 @@
 ---
 name: skill-referee
-description: 当 2 个或多个 skill 可能拥有同一请求时，先按 metadata 裁决谁是 primary owner，再给 handoff rule。Use when 用户要判断多个 skill 的归属、边界冲突、该用哪个 skill。Do not use for 单个 skill 的内核设计、单个 skill 的漂移修复。
+description: 当 2 个或多个 skill 可能拥有同一请求时，先按 metadata 裁决谁是主要归属，再给出转交规则。当用户要判断多个 skill 的归属、边界冲突、该用哪个 skill 时使用。不适用于单个 skill 的内核设计、单个 skill 的漂移修复、单个 skill 在基线之上的提升优化。
 ---
 
 # Skill Referee
@@ -32,6 +32,8 @@ description: 当 2 个或多个 skill 可能拥有同一请求时，先按 metad
    - 优先给 owner ruling + handoff rule + 小 trigger 修改，再考虑 merge / rewrite
 4. fallback shell 仅在值钱时用（用户要 audit / batch / full inventory，或 context 太薄）→ 读 `references/interaction.md`
 
+跳过了第 3 或第 4 步的，在 ruling 的 `Residual Uncertainty` 里写明跳过了什么、为什么。
+
 ## 输出（ruling）
 
 默认给一个短 ruling（用用户语言）：
@@ -58,7 +60,9 @@ Residual Uncertainty
 
 没有真实冲突就说清楚，并仍给 clean adjacency 或 handoff rule。
 
-## 确定性校验（机械可查）
+## 确定性校验（仅本轮顺带改了 skill 文件时执行）
+
+裁决本身不改文件；只有 ruling 里确实给出了 trigger 措辞等小改动、动了 SKILL.md 时，才逐项过一遍：
 
 - frontmatter `name` 等于目录名
 - SKILL.md 本地相对链接不断链

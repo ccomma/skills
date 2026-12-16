@@ -1,6 +1,6 @@
 ---
 name: skill-governance-escalation
-description: 对一个具体问题做证据驱动的升级裁决——留在本地、记为可复用候选、或升级为持久上游修复。Use when 局部症状真实但持久修复层仍不确定，需要判断该在哪层修。Do not use for 单 skill 漂移修复、多 skill 边界冲突、设计新 skill。
+description: 对一个具体问题做证据驱动的升级裁决——留在本地、记为可复用候选、或升级为持久上游修复。当局部症状真实、但持久修复层仍不确定，需要判断该在哪一层修时使用。不适用于单个 skill 的漂移修复、多个 skill 的边界冲突、设计新 skill。
 ---
 
 # Skill Governance Escalation
@@ -40,9 +40,13 @@ description: 对一个具体问题做证据驱动的升级裁决——留在本�
 
 三态动作语义：`local-only` → C；`provisional candidate` → A；`promote now` → B。
 
+未按步骤执行的（如没读 `escalation-tests.md` 就判三态、该写持久候选而没写），在报告里写明跳过了什么、为什么；不写等于没有执行。
+
 写持久候选后，同一条回复要说明 written/updated + 完整路径 + 候选标题。
 
-## 确定性校验（机械可查）
+## 确定性校验（仅本轮顺带改了 skill 文件时执行）
+
+裁决本身不改文件；只有顺带按第 5 步对某个 skill 做了路由内的小修、动了 SKILL.md 时，才逐项过一遍：
 
 - frontmatter `name` 等于目录名
 - SKILL.md 本地相对链接不断链

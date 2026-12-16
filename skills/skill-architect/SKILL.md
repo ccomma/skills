@@ -1,6 +1,6 @@
 ---
 name: skill-architect
-description: 创建、设计、重构或修改任何 skill（包括只改几行说明的小改）前先锁定内核五要素，再定最小形态与组件并判断是否加 reference 或 script。Use when 用户要新建、设计、改造或修改一个 skill 时先用本 skill 锁内核，再动手写 SKILL.md。
+description: 创建、设计、重构或修改任何 skill（包括只改几行说明的小改）前先锁定内核五要素，再定最小形态与组件并判断是否加 reference 或 script。当用户要新建、设计、改造或修改一个 skill 时，先用本技能锁内核，再动手写 SKILL.md。
 ---
 
 # Skill Architect
@@ -25,8 +25,10 @@ description: 创建、设计、重构或修改任何 skill（包括只改几行�
 2. 定最小形态：默认单 `SKILL.md`，能不加 reference / script 就不加。
 3. 消除重复：两个段落说同一件事就合并。
 4. 写清 `do-not-add`：明确禁止加 reference / script / starter 等。
+5. 验证：改完后把改动前后的 SKILL.md 分别交给一个没看过这次对话的子代理，跑同一句触发话，确认目标行为确实变了、没改到的路径没坏。改不出可验证的变化就回退。
+6. 定出口：这次改动源于使用反馈、且是基线之上的提升 → 交 `skill-improve`；是把偏离的修回基线 → 交 `skill-maintain`；只锁内核、不动文件时到第 4 步结束。
 
-到这就结束，**不产出 build brief、不读 reference**。
+动了 SKILL.md 就必须走第 5 步；除此之外到这就结束，**不产出 build brief、不读 reference**。
 
 ### 完整模式（复杂 skill：需要多 reference / script / 多组件）
 
