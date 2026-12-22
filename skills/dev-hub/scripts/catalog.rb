@@ -129,9 +129,45 @@ def check_flow(path, name = File.basename(path, '.yaml'))
     when 'manual'
       errs << "#{label} 是人工步骤，manual 要写明让用户做什么或确认什么" if s['manual'].to_s.strip.empty? || s['manual'].to_s.include?('未核实')
       errs << "#{label} 是人工步骤，不能加 optional（人工步骤没有可跳过的条件）" if s.key?('optional')
+    when 'flow'
+      sub = s['flow'].to_s
+      errs << "#{label} 的 flow 要写另一个流程的 key（小写字母、数字、连字符），现在是 #{sub}" unless sub =~ KEY_RE
+      errs << "#{label} 调用的流程 #{sub} 没有登记（flows/#{sub}.yaml 不存在）" unless File.file?(flow_path(sub))
+      errs << "#{label} 调用的流程就是本流程（#{name}），流程不能调用自己" if sub == name
+      errs << "#{label} 是子流程步骤，不能加 optional（子流程里的步骤自己决定要不要跳过）" if s.key?('optional')
     end
   end
   [errs, []]
+end
+
+def flow_path(key)
+  File.join(ROOT, 'flows', "#{key}.yaml")
+end
+
+# 一个流程通过子流程步骤调用了哪些流程
+def sub_flows_of(key)
+  return [] unless File.file?(flow_path(key))
+  steps = (YAML.load_file(flow_path(key)) || {})['steps'] || []
+  steps.select { |s| s.is_a?(Hash) && s.keys[1] == 'flow' }.map { |s| s['flow'].to_s }
+end
+
+# 流程之间的循环调用；没有循环时返回 nil
+def flow_loop(flows)
+  state = {}
+  found = nil
+  visit = nil
+  visit = lambda do |key, path|
+    if state[key] == :open
+      found ||= (path[path.index(key)..-1] + [key]).join(' → ')
+      return
+    end
+    return if state[key]
+    state[key] = :open
+    sub_flows_of(key).each { |sub| visit.call(sub, path + [key]) }
+    state[key] = :done
+  end
+  flows.each { |key| visit.call(key, []) }
+  found
 end
 
 # 一步的键：name、类型键（第二个）、do、confirm，可在末尾加 optional
@@ -150,6 +186,8 @@ def step_head(s)
     ["技能 #{skill['name']}", params.empty? ? '不传参数' : "参数：#{params}"]
   when 'manual'
     ['人工', "执行到这里停下：#{s['manual']}；等用户完成或确认后再继续"]
+  when 'flow'
+    ["子流程 #{s['flow']}", nil]
   else
     [s['uses'].to_s, nil]
   end
@@ -171,7 +209,9 @@ def cmd_check
   files = Dir[File.join(plat_dir, '*.yaml')].sort + Dir[File.join(ROOT,'flows', '*.yaml')].sort
   results = files.map { |f| [f, send(File.dirname(f) == plat_dir ? :check_platform : :check_flow, f)] }
   results.each { |f, r| print_report(f, r) }
-  bad = results.count { |_f, r| !r[0].empty? }
+  loop = flow_loop(files.reject { |f| File.dirname(f) == plat_dir }.map { |f| File.basename(f, '.yaml') })
+  puts "[不合规] 流程之间循环调用：#{loop}；把双方都要的步骤抽成一个更小的流程，让它们各自调用它" if loop
+  bad = results.count { |_f, r| !r[0].empty? } + (loop ? 1 : 0)
   n_plat = files.count { |f| File.dirname(f) == plat_dir }
   puts bad.zero? ? "全部 #{n_plat} 个平台文件、#{files.size - n_plat} 个流程文件符合规范" : "共 #{bad} 个文件不合规，改完重新运行 env check"
   exit 1 unless bad.zero?
@@ -249,27 +289,39 @@ def cmd_plan
   todos = {} # 没核实的值 => 涉及的步骤号
   skipped = 0
   ready = true
-  flow['steps'].each_with_index do |s, i|
+  # steps 是要展开的步骤；prefix 是步骤号前缀（顶层为空，子流程里形如「2.1.」）；chain 是正在展开的流程 key
+  render = lambda do |steps, prefix, chain|
+  steps.each_with_index do |s, i|
+    no = "#{prefix}#{i + 1}." # 步骤号；汇总信息里不带末尾的点
+    ns = no.chomp('.')
+    pad = '  ' * (prefix.count('.') + 1)
     tag, how = step_head(s)
     optional = confirm?(s['optional'])
     flag = confirm?(s['confirm']) ? '；有副作用，执行前先回显目标来源并等用户确认' : ''
+    if s.keys[1] == 'flow'
+      sub = s['flow'].to_s
+      abort "[env] 流程循环调用：#{(chain + [sub]).join(' → ')}；先运行 env check 看是哪两个流程互相调用" if chain.include?(sub)
+      puts "#{pad}#{no} #{s['name']}［#{tag}］按顺序执行子流程 #{sub} 的步骤#{flag}"
+      render.call((YAML.load_file(flow_path(sub)) || {})['steps'] || [], no, chain + [sub])
+      next
+    end
     if s.keys[1] == 'skill'
-      puts "  #{i + 1}. #{s['name']}［#{tag}］由智能体调用该技能，#{how}#{flag}#{optional ? '（可选步骤，本会话没有这个技能时跳过）' : ''}"
+      puts "#{pad}#{no} #{s['name']}［#{tag}］由智能体调用该技能，#{how}#{flag}#{optional ? '（可选步骤，本会话没有这个技能时跳过）' : ''}"
       next
     end
     if s.keys[1] == 'manual'
-      puts "  #{i + 1}. #{s['name']}［#{tag}］#{how}#{flag}"
+      puts "#{pad}#{no} #{s['name']}［#{tag}］#{how}#{flag}"
       next
     end
     status, missing, ask, why = step_status(s['uses'].to_s, project_key, proj)
     if optional && (ask || !missing.empty?)
-      puts "  #{i + 1}. #{s['name']}［#{s['uses']}］#{status}（可选步骤，这次跳过，用到时再登记）"
+      puts "#{pad}#{no} #{s['name']}［#{s['uses']}］#{status}（可选步骤，这次跳过，用到时再登记）"
       skipped += 1
       next
     end
     ready = false if ask || !missing.empty?
     flag = confirm?(s['confirm']) ? '；有副作用，执行前先回显目标来源并等用户确认' : ''
-    puts "  #{i + 1}. #{s['name']}［#{s['uses']}］#{status}#{flag}#{optional ? '（可选步骤，需要时才做）' : ''}"
+    puts "#{pad}#{no} #{s['name']}［#{s['uses']}］#{status}#{flag}#{optional ? '（可选步骤，需要时才做）' : ''}"
     next if !ask && missing.empty?
     need = if !ask
             missing
@@ -281,9 +333,11 @@ def cmd_plan
             end
           end
     (ask ? questions : todos)[need] ||= []
-    (ask ? questions : todos)[need] << i + 1
+    (ask ? questions : todos)[need] << ns
     ask_kinds << why if ask
   end
+  end
+  render.call(flow['steps'] || [], '', [flow_key])
   puts
   if ready
     puts skipped.zero? ? '全部步骤就绪，可以执行。' : "必需的步骤都已就绪，可以执行（跳过了 #{skipped} 个还没登记的可选步骤）。"

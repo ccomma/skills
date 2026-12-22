@@ -120,6 +120,7 @@ flow:
     uses: 平台步骤    # 值是平台 key（platforms/<key>.yaml）；项目没登记这种能力时，标了 optional 的步骤会被计划命令跳过
     skill: 技能步骤   # 值写 name（技能名）和可选的 with（传给技能的参数）；由智能体调用该技能执行，本会话没有这个技能时，标了 optional 的步骤跳过
     manual: 人工步骤  # 值写给用户的说明；流程走到这里停下，等用户完成或确认后再继续；人工步骤不能加 optional
+    flow: 子流程    # 值是另一个流程的 key（flows/<key>.yaml）；计划命令把它的步骤原样展开在这一步下面；不能调用自己，流程之间循环调用会在 env check 时报错
   skeleton: |
     key: {{key}}
     purpose: {{purpose}}
