@@ -1,0 +1,617 @@
+#!/bin/bash
+# 环境注册表 CLI（本地、跨项目、通用）
+# 目标一律从 ~/.agents/env 注册表读取；本文件不写死任何主机、路径、账号、项目名，也不写死平台：
+# 日志平台、发布系统、配置中心、数据库都登记在注册表的平台清单（platforms/）里，由项目文件引用；新平台只改注册表，不改本文件。
+# 部署默认只回显计划，加 --confirm 才执行；是否执行仍按 index.yaml 的 policy 由人确认。
+set -euo pipefail
+
+REG_ROOT="${ENV_REG_ROOT:-$HOME/.agents/env}"
+SELF_DIR="$(cd "$(dirname "$0")" && pwd -P)"
+SCHEMA="$SELF_DIR/../schema.yaml" # 项目文件格式规范：env init 按它生成骨架，每次读取项目文件时按它校验
+[ -f "$SCHEMA" ] || { echo "[env] 找不到格式规范 ${SCHEMA}（它和本脚本放在同一个技能目录里）" >&2; exit 1; }
+
+# 注册表根目录还没有 index.yaml（例如新电脑第一次使用）时新建一个空的；已有的文件一律不碰
+ensure_registry() {
+  [ -f "$REG_ROOT/index.yaml" ] && return 0
+  mkdir -p "$REG_ROOT/projects" "$REG_ROOT/platforms" "$REG_ROOT/flows"
+  cat >"$REG_ROOT/index.yaml" <<'EOF'
+# 环境注册表（本地、跨项目、通用）
+#
+# 规则：
+# 1. 只存"指针 + 调用方式"，不存平台内容。发布系统、配置中心、日志平台、数据库的内容一律现查。
+# 2. 凭证只写取用方式（ssh 密钥、用户名、keychain 条目名），绝不写密码、私钥、token。
+# 3. 每条事实带 verified（最后核实日期）与 verify（核实命令）；标"未核实"的必须先核实再用。
+# 4. 有副作用的动作（提交、推送、部署、写库）执行前先回显"目标来自哪个文件哪一条"，并按 policy 等确认。
+# 5. 注册表里存可执行命令而不是描述；脚本只从注册表读目标，脚本里不写死主机、路径、账号、项目名。
+# 6. 项目文件由 env init 生成骨架，格式以技能目录下的 schema.yaml 为准，改完用 env check 校验。
+# 7. 平台能力清单在 platforms/（一个平台一个文件），项目文件只写 platform: <key> 引用它；流程配方在 flows/，每一步用到的能力写成 uses: <平台 key>。
+
+version: 1
+
+# CLI 在技能目录里：~/.agents/skills/dev-hub/scripts/env（which | list | init | check | show | logs | health | deploy | open | platform | flow | db）
+# CLI 不认识任何具体平台：平台事实登记在 platforms/，项目文件用 platform: <key> 引用；
+# 项目自己专用的方式写在项目文件里（日志 kind: command；部署 mode: file-sync / command）。
+
+policy:
+  # 项目文件里的 usage 可以放宽这两张清单（例如纯造数类的项目），冲突时以项目文件为准。
+  # 默认直接做，不需要确认
+  auto:
+    - 读注册表、env show / logs / health / open、只读查库、跑测试、本地改动
+  # 必须先回显目标并等用户确认
+  confirm:
+    - git commit / push
+    - 部署到共享环境（dev / test）
+    - 写库、DDL、补数
+    - 触碰生产
+    - 归因不确定，或注册表里目标不唯一
+
+projects:
+EOF
+  echo "[env] 本机还没有环境注册表，已新建空的 ${REG_ROOT}（0 个项目）；当前项目用 'env init <项目> --purpose <用途>' 登记" >&2
+}
+
+die() { echo "[env] $*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+用法:
+  env which [目录]                            按目录找所属项目 key（默认当前目录，向上逐级匹配 repo）
+  env list                                    列出注册表里的项目
+  env init <project> [--repo 目录] [--purpose 用途] [--with logs,db]
+                                              新建项目文件并登记到 index.yaml；--with 追加指定段的骨架，已有的段不动
+  env check [project]                         按 schema.yaml 校验项目文件；不写项目则连同 index.yaml 一起校验全部
+  env show <project> [点号路径]               打印项目注册表原文，或某一条的值
+  env logs <project> [--env test] [--minutes 30] [--limit 200] [--pretty] [--all-services] '<查询条件>'
+                                              日志平台按注册表 logs.platform.kind 选择；--all-services 不按服务过滤
+  env logs <project> --self                   执行注册表登记的项目自身日志命令
+  env health <project>                        依次执行注册表登记的健康检查
+  env deploy <project> [--env dev] [--confirm]
+                                              回显部署计划；--confirm 才真正执行；部署方式取注册表 deploy.platform 或 deploy.mode
+  env open <project> [--launch]               打印入口与登录方式；--launch 用系统浏览器打开
+  env platform list                           列出平台能力清单（platforms/<key>.yaml）
+  env platform init <key> --capability <能力> --purpose <用途>
+                                              按骨架新建一个平台文件
+  env flow list                               列出流程配方（flows/<key>.yaml）
+  env flow init <key> --purpose <用途>        按骨架新建一个流程文件
+  env flow plan <flow> <project> [--env dev]  逐步检查流程在这个项目上能不能做，列出缺的能力和要向用户问的问题；技能步骤和人工步骤照常列出
+  env db <project> '<只读 SQL>'             用项目 db 段登记的地址、账号和密码取用命令查库（只读）
+  env db <project> --confirm '<SQL>'        写库：调用前必须已向用户回显目标和 SQL 并得到确认
+EOF
+}
+
+reg_file() {
+  local f="$REG_ROOT/projects/$1.yaml"
+  [ -f "$f" ] || die "注册表里没有项目 $1（$f 不存在）；用 'env list' 看已有项目"
+  printf '%s' "$f"
+}
+
+reg_json() {
+  local f
+  f="$(reg_file "$1")" || exit 1
+  ruby "$SELF_DIR/registry.rb" "$REG_ROOT" "$SCHEMA" json "$f"
+}
+
+jget() { printf '%s' "$1" | jq -er "$2" 2>/dev/null; }
+
+# 取必须已核实的值：缺失或含"未核实"就拒绝，不猜
+need() {
+  local v
+  v="$(jget "$1" "$2")" || die "注册表缺 ${3}（${2}）"
+  case "$v" in *未核实*) die "${3} 未核实（${2}）：先核实并回写注册表，不要猜" ;; esac
+  printf '%s' "$v"
+}
+
+utc_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# 用项目 db 段登记的地址、账号和「密码取用命令」执行 SQL。默认只允许只读语句；
+# --confirm 才允许写库：调用前必须已向用户回显目标和 SQL 并得到确认（index.yaml 的 policy.confirm）
+cmd_db() {
+  local project="${1:-}" confirm=0 env_name="" sql="" json envs host port database account password_cmd pw v
+  shift $(( $# > 0 ? 1 : 0 ))
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --confirm) confirm=1 ;;
+      --env) env_name="${2:-}"; shift ;;
+      *) sql="$1" ;;
+    esac
+    shift
+  done
+  [ -n "$project" ] && [ -n "$sql" ] || die "用法: env db <项目> [--env <环境>] [--confirm] '<SQL>'"
+  json="$(reg_json "$project")" || return 1
+  # 分环境登记（db.envs.<环境>）的地址覆盖在公共取值上。--env 指的环境必须已登记；分环境登记后不带 --env 就报错，不替用户选环境
+  envs="$(printf '%s' "$json" | jq -r '(.db.platform.envs // {}) | keys_unsorted | join(",")' 2>/dev/null || true)"
+  if [ -n "$env_name" ]; then
+    printf '%s' "$json" | jq -e --arg e "$env_name" '.db.platform.envs[$e]' >/dev/null 2>&1 || die "$project 的 db 段没有登记 ${env_name} 环境的数据库（已登记：${envs:-无}）"
+    json="$(printf '%s' "$json" | jq -c --arg e "$env_name" '.db.platform as $b | $b + $b.envs[$e] | del(.envs) as $s | .db.platform = $s')" || die "读取数据库配置失败"
+  elif [ -n "$envs" ]; then
+    die "$project 的数据库是分环境登记的（${envs}），用 --env <环境> 指明要连哪个环境"
+  fi
+  host="$(need "$json" '.db.platform.host // empty' "$project 的数据库地址（.db.platform.host）")" || return 1
+  port="$(need "$json" '.db.platform.port // empty' "$project 的数据库端口（.db.platform.port）")" || return 1
+  database="$(need "$json" '.db.platform.database // empty' "$project 的库名（.db.platform.database）")" || return 1
+  account="$(need "$json" '.db.platform.account // empty' "$project 的数据库账号（.db.platform.account）")" || return 1
+  password_cmd="$(need "$json" '.db.platform.password_cmd // empty' "$project 的密码取用命令（.db.platform.password_cmd）")" || return 1
+  if ! printf '%s' "$sql" | grep -qiE '^[[:space:]]*(SELECT|SHOW|DESCRIBE|DESC|EXPLAIN)[[:space:]]'; then
+    [ "$confirm" -eq 1 ] || die "这不是只读语句。写库前先向用户回显目标（${account}@${host}:${port}/${database}）和要执行的 SQL 并得到确认，确认后加 --confirm 再执行"
+    echo "[env] 目标来源: $REG_ROOT/projects/$project.yaml → db.*；即将写入 $account@$host:$port/$database" >&2
+  fi
+  pw="$(eval "$password_cmd" 2>/dev/null)" || pw=""
+  [ -n "$pw" ] || die "密码取用命令没有输出内容（.db.platform.password_cmd）"
+  echo "[env] 目标来源: $REG_ROOT/projects/$project.yaml → db.*${env_name:+（环境 ${env_name}）}：${account}@${host}:${port}/${database}" >&2
+  MYSQL_PWD="$pw" mysql -h "$host" -P "$port" -u "$account" -D "$database" --connect-timeout=8 -t -e "$sql"
+}
+utc_ago() { date -u -v-"${1}"M +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "-${1} minutes" +%Y-%m-%dT%H:%M:%SZ; }
+
+# ---- 模板执行（日志 command 适配器、模板化部署共用）----
+# 模板里的 {{name}} 换成变量引用 ${ENV_T_name}，值经环境变量传入，不参与二次 shell 展开。
+# 模板用到没提供的 name、或用到的值含"未核实"，都在执行前报错。
+render_template() {
+  local tmpl="$1"
+  shift
+  ruby -e '
+    tmpl, *pairs = ARGV
+    h = pairs.map { |s| k, v = s.split("=", 2); [k, v] }.to_h
+    used = tmpl.scan(/\{\{(\w+)\}\}/).flatten.uniq
+    missing = used - h.keys
+    abort "[env] 模板用到 #{missing.map { |k| "{{#{k}}}" }.join(" ")}，但注册表没有提供这些值" unless missing.empty?
+    unverified = used.select { |k| h[k].include?("未核实") }
+    abort "[env] 模板用到的值未核实，先核实并回写注册表：#{unverified.join("、")}" unless unverified.empty?
+    out = tmpl.gsub(/\{\{(\w+)\}\}/) { "${ENV_T_#{$1}}" }
+    # bash 3.2 会把紧跟在变量名后的非 ASCII 字符当成变量名的一部分
+    bad = out.scan(/\$([A-Za-z_]\w*)[^\x00-\x7F]/).flatten.uniq
+    abort "[env] 模板里的 #{bad.map { |k| "$#{k}" }.join("、")} 后面紧跟中文等非 ASCII 字符，会触发 bash 3.2 的解析缺陷，请写成 ${变量名}" unless bad.empty?
+    puts out
+  ' "$tmpl" "$@"
+}
+
+run_template() {
+  local rendered kv
+  local env_args=()
+  rendered="$(render_template "$@")" || die "模板检查未通过（见上一行）"
+  bash -n <<<"$rendered" 2>/dev/null || die "模板有 bash 语法错误"
+  shift
+  for kv in "$@"; do env_args+=("ENV_T_$kv"); done
+  env "${env_args[@]}" bash -eu -c "$rendered"
+}
+
+# 本地仓库当前分支与提交；HEAD 不在 origin/<分支> 上时 pushed 为否
+git_info() {
+  local repo="$1"
+  GIT_BRANCH="" GIT_COMMIT="" GIT_PUSHED=""
+  git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1 || return 0
+  GIT_BRANCH="$(git -C "$repo" rev-parse --abbrev-ref HEAD 2>/dev/null)"
+  GIT_COMMIT="$(git -C "$repo" rev-parse --short HEAD 2>/dev/null)"
+  GIT_PUSHED=否
+  if [ -n "$GIT_BRANCH" ] && git -C "$repo" merge-base --is-ancestor HEAD "refs/remotes/origin/$GIT_BRANCH" 2>/dev/null; then GIT_PUSHED=是; fi
+}
+
+cmd_list() {
+  ruby -ryaml -e 'd = YAML.load_file(ARGV[0]) || {}; (d["projects"] || {}).each { |k, v| puts "#{k}\t#{v["purpose"]}" }' \
+    "$REG_ROOT/index.yaml"
+}
+
+# 按目录找所属项目：从该目录向上逐级匹配各项目登记的 repo（两边都按真实路径比较）
+cmd_which() {
+  local dir="${1:-$PWD}" rows key repo
+  dir="$(cd "$dir" 2>/dev/null && pwd -P)" || die "目录不存在: ${1:-$PWD}"
+  rows="$(ruby -ryaml -e 'd = YAML.load_file(ARGV[0]) || {}; base = File.dirname(ARGV[0]); (d["projects"] || {}).each { |k, v| y = begin; YAML.load_file(File.join(base, v["file"].to_s)) || {}; rescue => e; warn "[env] 项目 #{k} 的文件无法解析，已跳过：#{e.message.lines.first.to_s.strip}"; {}; end; puts [k, y["repo"]].compact.join("\t") }' "$REG_ROOT/index.yaml")"
+  while :; do
+    while IFS=$'\t' read -r key repo; do
+      [ -n "$key" ] || continue
+      if [ "$(cd "$repo" 2>/dev/null && pwd -P)" = "$dir" ]; then
+        echo "$key"
+        return 0
+      fi
+    done <<<"$rows"
+    [ "$dir" = "/" ] && break
+    dir="${dir%/*}"
+    [ -n "$dir" ] || dir="/"
+  done
+  echo "[env] 当前目录没有登记项目（${1:-$PWD}）；登记用 'env init <项目> --purpose <用途>'" >&2
+  return 1
+}
+
+# 新建项目文件（或在已有文件里补段落骨架），并登记到 index.yaml；已有内容不改
+cmd_init() {
+  local key="${1:-}" repo="$PWD" purpose="" with=""
+  [ -n "$key" ] || { usage; exit 1; }
+  shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --repo) repo="${2:-}"; shift 2 ;;
+      --purpose) purpose="${2:-}"; shift 2 ;;
+      --with) with="${2:-}"; shift 2 ;;
+      -*) die "未知参数 $1" ;;
+      *) die "多余参数 $1" ;;
+    esac
+  done
+  ruby "$SELF_DIR/registry.rb" "$REG_ROOT" "$SCHEMA" init "$key" "$repo" "$purpose" "$with"
+}
+
+cmd_check() {
+  if [ $# -eq 0 ]; then
+    local a=0 b=0
+    ruby "$SELF_DIR/registry.rb" "$REG_ROOT" "$SCHEMA" check || a=$?
+    ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" check || b=$?
+    [ "$a" -eq 0 ] && [ "$b" -eq 0 ]
+    return
+  fi
+  local p
+  local files=()
+  for p in "$@"; do files+=("$(reg_file "$p")"); done
+  ruby "$SELF_DIR/registry.rb" "$REG_ROOT" "$SCHEMA" check ${files[@]+"${files[@]}"}
+}
+
+cmd_show() {
+  local p="${1:-}"
+  [ -n "$p" ] || { usage; exit 1; }
+  local f
+  f="$(reg_file "$p")" || exit 1
+  if [ -z "${2:-}" ]; then
+    cat "$f"
+    return 0
+  fi
+  local json
+  json="$(reg_json "$p")"
+  jget "$json" ".$2" || die "$p 没有这条：$2"
+}
+
+cmd_logs() {
+  local p="${1:-}"
+  [ -n "$p" ] || { usage; exit 1; }
+  shift
+  local env_name=test minutes=30 limit=200 pretty=0 self=0 all_svc=0 q=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --env) env_name="${2:-}"; shift 2 ;;
+      --minutes) minutes="${2:-}"; shift 2 ;;
+      --limit) limit="${2:-}"; shift 2 ;;
+      --pretty) pretty=1; shift ;;
+      --all-services) all_svc=1; shift ;;
+      --self) self=1; shift ;;
+      -*) die "未知参数 $1" ;;
+      *) q="$1"; shift ;;
+    esac
+  done
+  local json
+  reg_file "$p" >/dev/null
+  json="$(reg_json "$p")"
+
+  if [ "$self" = 1 ]; then
+    local n i=0 name cmd
+    n="$(printf '%s' "$json" | jq -r '(.logs.local.files // []) | length')"
+    [ "$n" -gt 0 ] || die "$p 没有登记自身日志（logs.local.files）"
+    while [ "$i" -lt "$n" ]; do
+      name="$(printf '%s' "$json" | jq -r ".logs.local.files[$i].name")"
+      cmd="$(printf '%s' "$json" | jq -r ".logs.local.files[$i].cmd")"
+      echo "=== $name ==="
+      bash -c "$cmd"
+      i=$((i + 1))
+    done
+    return 0
+  fi
+
+  [ -n "$q" ] || die "缺少查询条件；查全部用 '*'"
+  local kind
+  kind="$(need "$json" '.logs.platform.kind' "$p 的日志平台类型")"
+  case "$kind" in
+    VictoriaLogs | victorialogs) logs_victorialogs "$p" "$json" "$env_name" "$minutes" "$limit" "$pretty" "$q" "$all_svc" ;;
+    command) logs_command "$p" "$json" "$env_name" "$minutes" "$limit" "$pretty" "$q" ;;
+    *) die "不支持这种日志平台: ${kind}；其他平台在注册表 logs.platform 写 kind: command 和 cmd 命令模板" ;;
+  esac
+}
+
+logs_victorialogs() {
+  local p="$1" json="$2" env_name="$3" minutes="$4" limit="$5" pretty="$6" q="$7" all_svc="${8:-0}"
+  local api stream svc query start end url tmp code
+  api="$(need "$json" ".logs.platform.hosts[\"$env_name\"]" "$p 的 $env_name 日志 API")"
+  need "$json" '.logs.platform.auth' "$p 的日志鉴权方式" >/dev/null
+  stream="$(jget "$json" '.logs.platform.stream // empty' || true)"
+  case "$q" in
+    "*") query="${stream:-$q}" ;;
+    "{"*) query="$q" ;; # 自己写了流过滤就按原样用
+    *) query="${stream:+$stream AND }$q" ;;
+  esac
+  # 按服务过滤：注册表的 per_service 已核实时自动追加（查询条件里已经写了就不重复）；标着「未核实」时只提示、不阻塞
+  svc="$(jget "$json" '.logs.platform.per_service // empty' || true)"
+  case "$svc" in
+    *未核实*)
+      if [ "$all_svc" != 1 ]; then
+        echo "[env] 提示：${p} 的 logs.platform.per_service 未核实，这次查的是整条流（含其他服务的日志）；要只看本服务，先核实 per_service" >&2
+      fi
+      ;;
+    ?*)
+      if [ "$all_svc" != 1 ] && ! case "$query" in *"$svc"*) true ;; *) false ;; esac; then
+        query="${query} AND ${svc}"
+      fi
+      ;;
+  esac
+  start="$(utc_ago "$minutes")"
+  end="$(utc_now)"
+  echo "[env] ${p} / ${env_name} 日志: ${query} （${start} ~ ${end}，limit=${limit}）" >&2
+  url="$api?query=$(jq -rn --arg s "$query" '$s|@uri')&limit=$limit&start=$start&end=$end"
+  tmp="$(mktemp)"
+  code="$(curl -sS -m 60 -o "$tmp" -w '%{http_code}' "$url" || true)"
+  if [ "$code" != 200 ]; then
+    head -c 300 "$tmp" >&2
+    echo >&2
+    rm -f "$tmp"
+    die "日志查询失败（HTTP ${code}）"
+  fi
+  if [ "$pretty" = 1 ]; then
+    jq -r 'select(._msg != null) | "\(._time) | \(.container // "?") | \(.level // "?") | \(.traceId // "-") | \(._msg)"' "$tmp" || cat "$tmp"
+  else
+    cat "$tmp"
+  fi
+  rm -f "$tmp"
+}
+
+# 通用日志适配器：命令模板取自 logs.platform.cmd（字符串，或按环境写的映射）；
+# 可用 {{env}} {{minutes}} {{limit}} {{query}} {{start}} {{end}} {{project}} {{repo}}，以及 logs.platform 下的其他标量字段
+logs_command() {
+  local p="$1" json="$2" env_name="$3" minutes="$4" limit="$5" pretty="$6" q="$7"
+  local tmpl kv
+  local args=()
+  tmpl="$(printf '%s' "$json" | jq -r --arg e "$env_name" '.logs.platform.cmd | if type == "object" then .[$e] // empty else . end')"
+  [ -n "$tmpl" ] || die "$p 的日志命令模板（logs.platform.cmd）里没有 ${env_name} 环境"
+  [ "$pretty" = 0 ] || echo "[env] --pretty 只对 VictoriaLogs 适配器有效，已忽略" >&2
+  while IFS= read -r -d '' kv; do args+=("$kv"); done < <(
+    printf '%s' "$json" | jq -j '.logs.platform | to_entries[] | . as $e
+      | select(($e.value | type) != "object" and ($e.value | type) != "array")
+      | select(["cmd", "kind", "verified", "verify"] | index($e.key) | not)
+      | "\($e.key)=\($e.value)\u0000"'
+  )
+  echo "[env] ${p} / ${env_name} 日志: ${q} （最近 ${minutes} 分钟，limit=${limit}）" >&2
+  run_template "$tmpl" "project=$p" "env=$env_name" "repo=$(jget "$json" .repo || true)" \
+    "minutes=$minutes" "limit=$limit" "query=$q" "start=$(utc_ago "$minutes")" "end=$(utc_now)" ${args[@]+"${args[@]}"}
+}
+
+cmd_health() {
+  local p="${1:-}"
+  [ -n "$p" ] || { usage; exit 1; }
+  local json n i=0 name cmd out rc fail=0
+  reg_file "$p" >/dev/null
+  json="$(reg_json "$p")"
+  n="$(printf '%s' "$json" | jq -r '(.health.checks // []) | length')"
+  [ "$n" -gt 0 ] || die "$p 没有登记健康检查（health.checks）"
+  while [ "$i" -lt "$n" ]; do
+    name="$(printf '%s' "$json" | jq -r ".health.checks[$i].name")"
+    cmd="$(printf '%s' "$json" | jq -r ".health.checks[$i].cmd")"
+    out="$(bash -c "$cmd" 2>&1)" && rc=0 || rc=$?
+    if [ "$rc" -eq 0 ]; then
+      echo "[OK]   ${name} → ${out}"
+    else
+      echo "[FAIL] ${name}（exit ${rc}）→ ${out}"
+      fail=1
+    fi
+    i=$((i + 1))
+  done
+  return "$fail"
+}
+
+cmd_open() {
+  local p="${1:-}"
+  [ -n "$p" ] || { usage; exit 1; }
+  shift
+  local launch=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --launch) launch=1; shift ;;
+      *) die "未知参数 $1" ;;
+    esac
+  done
+  local json url login
+  reg_file "$p" >/dev/null
+  json="$(reg_json "$p")"
+  url="$(need "$json" '.entry.url' "$p 的入口地址")"
+  login="$(jget "$json" '.entry.login // empty' || echo '未登记')"
+  echo "入口: $url"
+  echo "登录: $login"
+  if [ "$launch" = 1 ]; then
+    if command -v open >/dev/null 2>&1; then open "$url"; else xdg-open "$url"; fi
+  fi
+}
+
+deploy_file_sync() {
+  local p="$1" json="$2" confirm="$3"
+  local host user dir restart repo scope scope_args excludes
+  host="$(need "$json" '.deploy.host' '部署主机')"
+  user="$(need "$json" '.deploy.user' '部署用户')"
+  dir="$(need "$json" '.deploy.dir' '部署目录')"
+  restart="$(need "$json" '.deploy.restart' '重启命令')"
+  repo="$(need "$json" '.repo' '本地仓库路径')"
+  scope="$(printf '%s' "$json" | jq -r '.deploy.scope[]')"
+  scope_args="$(printf '%s\n' "$scope" | tr '\n' ' ')" # 远端命令必须单行
+  excludes="$(printf '%s' "$json" | jq -r '.deploy.exclude[]?')"
+  case "$scope" in *data*) die "比对范围含 data/，注册表禁止同步数据目录" ;; esac
+
+  echo "部署方式: file-sync（只同步与远端内容不同的文件）"
+  echo "本地仓库: ${repo}"
+  echo "目标: ${user}@${host}:${dir}"
+  echo "比对范围:"
+  printf '%s\n' "$scope" | sed 's/^/  - /'
+  echo "排除（绝不覆盖远端）:"
+  printf '%s\n' "$excludes" | sed 's/^/  - /'
+  echo "重启: ${restart}"
+  echo "约束:"
+  printf '%s' "$json" | jq -r '.deploy.constraints[]?' | sed 's/^/  - /'
+
+  local hasher rfile lfile list kept ex
+  if command -v md5sum >/dev/null 2>&1; then hasher="md5sum"; else hasher="md5 -r"; fi
+  rfile="$(mktemp)"
+  lfile="$(mktemp)"
+  list="$(mktemp)"
+  ssh "$user@$host" "cd '$dir' && find $scope_args -type f -exec md5sum {} +" |
+    awk '{h=$1; $1=""; sub(/^[ \t]+/, ""); print h "\t" $0}' | sort -t$'\t' -k2 >"$rfile" || die "远端 md5 失败"
+  (cd "$repo" && find $scope_args -type f -exec $hasher {} +) |
+    awk '{h=$1; $1=""; sub(/^[ \t]+/, ""); print h "\t" $0}' | sort -t$'\t' -k2 >"$lfile" || die "本地 md5 失败"
+  if [ -n "$excludes" ]; then
+    while IFS= read -r ex; do
+      [ -n "$ex" ] || continue
+      awk -F'\t' -v ex="$ex" '!($2 == ex || index($2, ex "/") == 1)' "$lfile" >"$lfile.tmp"
+      mv "$lfile.tmp" "$lfile"
+    done <<EOF
+$excludes
+EOF
+  fi
+  {
+    comm -23 <(cut -f2 "$lfile" | sort) <(cut -f2 "$rfile" | sort)
+    join -t$'\t' -j 2 "$lfile" "$rfile" | awk -F'\t' '$2 != $3 { print $1 }'
+  } | sort >"$list"
+  kept="$(comm -13 <(cut -f2 "$lfile" | sort) <(cut -f2 "$rfile" | sort) | wc -l | tr -d ' ')"
+
+  echo "=== 比对结果（只读）==="
+  echo "远端 $(wc -l <"$rfile" | tr -d ' ') 个文件 / 本地 $(wc -l <"$lfile" | tr -d ' ') 个文件（已排除 exclude）"
+  echo "远端独有、保留不动: ${kept} 个"
+  echo "需要同步: $(wc -l <"$list" | tr -d ' ') 个"
+  sed 's/^/  /' "$list"
+
+  if [ "$confirm" != 1 ]; then
+    rm -f "$rfile" "$lfile" "$list"
+    echo
+    echo "未执行。确认无误后加 --confirm 真正部署（policy：部署到共享环境需先经用户确认）。"
+    return 0
+  fi
+
+  echo "=== 同步 ==="
+  if [ -s "$list" ]; then
+    rsync -a --checksum --files-from="$list" "$repo/" "$user@$host:$dir/" ||
+      { rm -f "$rfile" "$lfile" "$list"; die "同步失败"; }
+  else
+    echo "没有需要同步的文件"
+  fi
+  rm -f "$rfile" "$lfile" "$list"
+  echo "=== 重启 ==="
+  ssh "$user@$host" "cd '$dir' && $restart" || die "重启失败"
+  echo "=== 健康检查 ==="
+  cmd_health "$p"
+}
+
+# 取值对象（JSON）里的字段摊平成 name=value 供模板引用（标量原值；数组、哈希给紧凑 JSON）；
+# envs.<环境> 下的字段逐层覆盖同名字段，数组整体替换。结果放在数组 CONF。
+# 取值对象：引用发布平台时是解析后的 deploy.platform（平台事实 + 项目自己的取值）；mode: command 时是 deploy 段本身。
+deploy_conf() {
+  local out kv
+  CONF=()
+  out="$(mktemp)"
+  ruby -rjson -e '
+    cfg, env = JSON.parse(ARGV[0]), ARGV[1]
+    merge = lambda { |a, b| a.merge(b) { |_k, x, y| x.is_a?(Hash) && y.is_a?(Hash) ? merge.call(x, y) : y } }
+    envs = cfg.delete("envs") || {}
+    cfg = cfg.reject { |k, _| %w[mode platform verified verify prelude_cmd plan_cmd run_cmd requires_env requires_push].include?(k) }
+    unless envs.empty?
+      abort "[env] deploy.envs 里没有环境 #{env}" unless envs.key?(env)
+      cfg = merge.call(cfg, envs[env])
+    end
+    cfg.each do |k, v|
+      abort "[env] 部署配置里的字段名只能用字母、数字、下划线：#{k}" unless k =~ /\A[A-Za-z_][A-Za-z0-9_]*\z/
+      v = JSON.generate(v) if v.is_a?(Array) || v.is_a?(Hash)
+      print "#{k}=#{v}\0"
+    end
+  ' "$1" "$2" >"$out" || { rm -f "$out"; die "读取部署配置失败（见上一行）"; }
+  while IFS= read -r -d '' kv; do CONF+=("$kv"); done <"$out"
+  rm -f "$out"
+}
+
+# 模板化部署。tpl（JSON）是模板对象：prelude_cmd / plan_cmd / run_cmd 和 requires_env / requires_push，
+# 来自发布平台的平台文件（项目 deploy 段用 platform: <key> 引用，CLI 已合并到 deploy.platform），
+# 或 deploy 段自己写的 plan_cmd / run_cmd（mode: command）。conf（JSON）是取值对象。
+# 先执行只读的 plan_cmd 回显，--confirm 才执行 run_cmd。
+deploy_template() {
+  local p="$1" json="$2" tpl="$3" conf="$4" confirm="$5" env_name="$6"
+  local prelude plan run need_env=0 repo
+  local common=()
+  prelude="$(jget "$tpl" '.prelude_cmd // empty' || true)"
+  plan="$(jget "$tpl" '.plan_cmd // empty' || true)"
+  run="$(jget "$tpl" '.run_cmd // empty' || true)"
+  [ -n "$plan" ] && [ -n "$run" ] || die "$p 的部署方式缺少 plan_cmd / run_cmd 模板（发布平台的平台文件里，或 deploy 段里 mode: command 时的）"
+  [ "$(jget "$tpl" '.requires_env // false' || echo false)" = true ] && need_env=1
+  case "$prelude$plan$run" in *'{{env}}'*) need_env=1 ;; esac
+  [ "$need_env" = 0 ] || [ -n "$env_name" ] || die "这种部署方式按环境区分，必须用 --env 指定环境（如 --env dev）"
+  [ -z "$env_name" ] || echo "环境: $env_name"
+
+  repo="$(need "$json" '.repo' '本地仓库路径')"
+  git_info "$repo"
+  echo "本地仓库: $repo"
+  echo "部署分支: ${GIT_BRANCH:-非 git 仓库}    提交: ${GIT_COMMIT:-无}    已推送到 origin: ${GIT_PUSHED:-未知}"
+  if [ "$(jget "$tpl" '.requires_push // false' || echo false)" = true ] && [ "$GIT_PUSHED" != 是 ]; then
+    die "本地提交还没推送到 origin/${GIT_BRANCH}：发布系统从远端取代码，先推送再部署"
+  fi
+  common=("project=$p" "env=$env_name" "repo=$repo" "branch=$GIT_BRANCH" "commit=$GIT_COMMIT" "pushed=$GIT_PUSHED")
+  deploy_conf "$conf" "$env_name"
+  render_template "$prelude"$'\n'"$run" "${common[@]}" ${CONF[@]+"${CONF[@]}"} >/dev/null || die "run_cmd 模板检查未通过（见上一行）"
+
+  echo "=== 部署计划（只读）==="
+  run_template "$prelude"$'\n'"$plan" "${common[@]}" ${CONF[@]+"${CONF[@]}"}
+  if [ "$confirm" != 1 ]; then
+    echo
+    echo "未执行。确认无误后加 --confirm 真正部署（policy：部署到共享环境需先经用户确认）。"
+    return 0
+  fi
+  echo "=== 执行部署 ==="
+  run_template "$prelude"$'\n'"$run" "${common[@]}" ${CONF[@]+"${CONF[@]}"}
+}
+
+cmd_deploy() {
+  local p="${1:-}"
+  [ -n "$p" ] || { usage; exit 1; }
+  shift
+  local confirm=0 env_name=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --confirm) confirm=1; shift ;;
+      --env) env_name="${2:-}"; shift 2 ;;
+      *) die "未知参数 $1" ;;
+    esac
+  done
+  local json f mode tpl conf
+  f="$(reg_file "$p")" || exit 1
+  json="$(reg_json "$p")"
+  [ "$(jget "$json" '.deploy | type' 2>/dev/null || true)" = object ] || die "$p 没有登记部署方式：运行 env init $p --with deploy 补上 deploy 段"
+  echo "目标来源: $f → deploy.*"
+  mode="$(jget "$json" '.deploy.mode // empty' 2>/dev/null || true)"
+  if [ -z "$mode" ]; then
+    # 引用发布平台：模板和平台事实来自 platforms/<key>.yaml，取值是合并后的 deploy.platform
+    mode="$(ruby -ryaml -e 'd = (YAML.load_file(ARGV[0]) || {})["deploy"]; print d.is_a?(Hash) ? d["platform"].to_s : ""' "$f")"
+    [ -n "$mode" ] && [ "$mode" != 未核实 ] || die "$p 没有登记部署方式：deploy 段写 platform: <平台 key>（env platform list 查已登记的发布平台），或 mode: file-sync / command"
+    tpl="$(jget "$json" '.deploy.platform' || true)"
+    conf="$tpl"
+    echo "部署方式: 发布平台 ${mode}（$REG_ROOT/platforms/${mode}.yaml）"
+  else
+    echo "部署方式: $mode"
+    tpl="$(jget "$json" '{plan_cmd: .deploy.plan_cmd, run_cmd: .deploy.run_cmd}' || true)"
+    conf="$(jget "$json" '.deploy | del(.platform)' || true)"
+    [ "$mode" = file-sync ] || [ "$mode" = command ] || die "$p 的 deploy.mode 写的是 ${mode}：mode 只能写 file-sync 或 command；用公共发布平台时删掉 mode，改写 platform: <平台 key>"
+  fi
+  case "$mode" in
+    file-sync) deploy_file_sync "$p" "$json" "$confirm" ;;
+    *) deploy_template "$p" "$json" "$tpl" "$conf" "$confirm" "$env_name" ;;
+  esac
+}
+
+main() {
+  local sub="${1:-}"
+  shift || true
+  case "$sub" in
+    "" | -h | --help | help) usage; return 0 ;;
+  esac
+  ensure_registry
+  case "$sub" in
+    which) cmd_which "$@" ;;
+    list) cmd_list "$@" ;;
+    init) cmd_init "$@" ;;
+    check) cmd_check "$@" ;;
+    show) cmd_show "$@" ;;
+    logs) cmd_logs "$@" ;;
+    health) cmd_health "$@" ;;
+    deploy) cmd_deploy "$@" ;;
+    open) cmd_open "$@" ;;
+    platform) ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" platform "$@" ;;
+    flow) ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" flow "$@" ;;
+    db) cmd_db "$@" ;;
+    "" | -h | --help | help) usage ;;
+    *) die "未知子命令 ${sub}（env help 看用法）" ;;
+  esac
+}
+
+main "$@"

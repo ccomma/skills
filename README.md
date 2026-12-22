@@ -25,6 +25,8 @@
 - [`progress-report`](./skills/progress-report/SKILL.md)：根据 PRD 和代码，产出给上级看的简短进度报告，包含完成度百分比和卡点清单。
 - [`weekly-report`](./skills/weekly-report/SKILL.md)：从会话交接文档以及飞书文档、会议中，提炼出领导视角的周报。
 - [`okr-self-review`](./skills/okr-self-review/SKILL.md)：按飞书 OKR 里已有的 O 和 KR，依据交接文档、git 记录、周报和会议，逐条写出本周期实际做了什么（领导视角），需要时再按权重打分。
+- [`dev-hub`](./skills/dev-hub/SKILL.md)：项目、环境与流程的连接入口，原名 env-registry。环境事实只存本地注册表 `~/.agents/env/`：登记项目的部署目标、日志、配置、数据库入口和凭证取用方式；流程把平台步骤、技能步骤和人工操作排在一起，命令行工具只列出计划，不实现任何能力。
+- [`auto-test`](./skills/auto-test/SKILL.md)：在指定项目里执行单元测试并给出有证据的结果。从仓库的构建文件认出测试框架和命令，以汇总行为准报告通过、失败和证据位置；编译失败、依赖没装归为「未能完成」，不算测试失败。只执行和报告，不改代码；可作为 dev-hub 流程里的技能步骤被调用。
 
 `devflow-*` 系列和大部分流程类技能用中文编写，由中文请求触发。
 
