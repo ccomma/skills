@@ -8,7 +8,7 @@
 # 3. fact 为 true 的段是「环境事实段」：段内直接写 verified（核实日期，以 YYYY-MM-DD 开头）和 verify（可执行的核实命令）。
 #    确定项目没有这种能力时，整段写「不适用」并在注释里写原因，例如：logs: 不适用 # 纯前端，没有服务端日志
 # 4. 段内必备字段就是 skeletons 里对应骨架的键（verified、verify 除外）。拿不准的值写「未核实」，原因写在 # 注释里。
-# 5. credentials 段只写取用方式；出现疑似明文密钥的值判为不合规。
+# 5. credentials 段只写取用方式；出现疑似明文密钥的值判为不合规。唯一的例外是 dev 环境的测试账号：写在 credentials.dev_test 下，允许明文（用户同意后才能这样登记）。
 # 6. 注释随意写，校验不看注释。
 # 7. 多个项目共用的平台（日志、配置中心、数据库等）登记在 platforms/，项目文件只写 platform: <key> 和项目自己的取值；不要在每个项目里重复写平台入口。
 
@@ -92,9 +92,13 @@ skeletons:
       verified: 未核实
       verify: 未核实
   credentials: |
-    credentials: # 凭证取用方式：密钥文件名、钥匙串条目名、用户名可以写；密码、私钥、token 不写
+    credentials: # 凭证取用方式：密钥文件名、钥匙串条目名、用户名可以写；密码、私钥、token 不写。dev 测试账号是例外，写在 dev_test: { username, password } 下，允许明文
       verified: 未核实
       verify: 未核实
+  docs: |
+    docs: # 文档依据（不是环境事实）：每条写 name 和 where（本地绝对路径或链接），kind 写 需求 / 排期 / 接口 / 用例 等
+      - name: 未核实
+        where: 未核实
 
 # ---- 平台能力清单 platforms/<key>.yaml（基础平台能力信息：一个平台一个文件，与项目无关）----
 # 项目文件的事实段里写 platform: <key> 引用它；CLI 读取时把平台文件里的事实和项目自己的取值（project_fields 列出的键）合并到该段的 platform 下。

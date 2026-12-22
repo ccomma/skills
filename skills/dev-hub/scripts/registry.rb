@@ -110,8 +110,9 @@ def check_project(path, name = File.basename(path, '.yaml'))
     errs << "#{k} 段缺少 verify（可执行的核实命令）" if section['verify'].to_s.strip.empty?
     if k == 'credentials'
       each_scalar(section, k) do |p, v|
+        next if p.start_with?('credentials.dev_test.') # dev 环境的测试账号允许写明文
         if secret_like?(v)
-          errs << "credentials 段的 #{p} 疑似明文密钥；只写取用方式（密钥文件名、钥匙串条目名、用户名）"
+          errs << "credentials 段的 #{p} 疑似明文密钥；只写取用方式（密钥文件名、钥匙串条目名、用户名），dev 测试账号写在 dev_test 下"
         end
       end
     end
