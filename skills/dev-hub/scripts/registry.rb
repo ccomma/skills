@@ -27,10 +27,34 @@ STALE_DAYS = SCHEMA['stale_days']
 ROOT = root
 NA = '不适用'
 REPO_ENTRY = SCHEMA['repo_entry']
+RELATION_ENTRY = SCHEMA['relation_entry']
 NAME_RE = /\A[a-z0-9][a-z0-9-]*\z/
 
 def source_path(key)
   File.join(ROOT, 'sources', "#{key}.yaml")
+end
+
+def project_path(key)
+  File.join(ROOT, 'projects', "#{key}.yaml")
+end
+
+# 已登记的项目：index.yaml 的 projects 下的键；没有 index.yaml 时按项目文件名算
+def registered_keys
+  index = File.join(ROOT, 'index.yaml')
+  if File.file?(index)
+    ((YAML.load_file(index) || {})['projects'] || {}).keys.map(&:to_s)
+  else
+    Dir[project_path('*')].map { |f| File.basename(f, '.yaml') }
+  end
+end
+
+def load_project(key)
+  File.file?(project_path(key)) ? (YAML.load_file(project_path(key)) || {}) : nil
+end
+
+# 登记的路径里能当目录用的：不是「未核实」「不适用」的字符串
+def dir_of(path)
+  path.is_a?(String) && !path.include?('未核实') && path != NA ? path : nil
 end
 
 def load_source(key)
@@ -141,7 +165,27 @@ def check_project(path, name = File.basename(path, '.yaml'))
     infos << "#{k} 段还没有核实日期（verified 仍是「未核实」）" if section['verified'].to_s.start_with?('未核实')
   end
 
-  # ---- 代码库清单、来源绑定、成员：出现规范里没有的键就不通过 ----
+  # ---- parent、代码库清单、关系清单、来源绑定、成员：出现规范里没有的键就不通过 ----
+  if doc.key?('parent')
+    p = doc['parent']
+    if !p.is_a?(String) || p.strip.empty? || p.include?('未核实')
+      errs << "parent 要写所属系统群的 key（另一个已登记项目的 key），不写表示独立项目；现在是 #{p}"
+    else
+      errs << 'parent 不能指向自己' if p == name
+      errs << "parent 指向的 #{p} 没有登记（index.yaml 的 projects 下没有它；env list 看已有项目）" unless registered_keys.include?(p)
+      # 沿 parent 往上走：回到已经经过的项目就是成环
+      chain = [name]
+      cur = p
+      while cur.is_a?(String) && !cur.include?('未核实') && load_project(cur)
+        if chain.include?(cur)
+          errs << "parent 成环：#{(chain + [cur]).join(' → ')}"
+          break
+        end
+        chain << cur
+        cur = load_project(cur)['parent']
+      end
+    end
+  end
   if doc.key?('repos')
     names = []
     undated = []
@@ -168,10 +212,32 @@ def check_project(path, name = File.basename(path, '.yaml'))
       pending = unverified_paths(e.reject { |k, _| %w[verified verify].include?(k) }, "repos[#{e['name']}]", [])
       infos << "未核实的值（CLI 会拒绝使用）：#{pending.join('、')}" unless pending.empty?
       undated << e['name'].to_s if e['verified'].to_s.start_with?('未核实')
+      path = dir_of(e['path'])
+      warns << "repos 第 #{i + 1} 个代码库 #{e['name']} 的目录不存在：#{path}；可能还没 clone 到本机，或路径写错。用到时向用户确认并请用户 clone，不要猜路径" if path && !File.directory?(path)
     end
     dups = names.group_by(&:itself).select { |_n, xs| xs.size > 1 }.keys
     errs << "repos 里有重名的代码库：#{dups.join('、')}" unless dups.empty?
     infos << "repos 里的 #{undated.join('、')} 还没有核实日期（verified 仍是「未核实」）" unless undated.empty?
+  end
+  if doc.key?('relations')
+    if doc['relations'].is_a?(Array)
+      targets = []
+      doc['relations'].each_with_index do |r, i|
+        label = "relations 第 #{i + 1} 条"
+        unless r.is_a?(Hash) && r.keys == RELATION_ENTRY
+          errs << "#{label} 的键应依次为 #{RELATION_ENTRY.join('、')}，现在是 #{r.is_a?(Hash) ? r.keys.join(', ') : '不是「键: 值」的形式'}"
+          next
+        end
+        errs << "#{label} 的 type（是什么关系）不能为空" if r['type'].to_s.strip.empty?
+        next if r['project'].to_s.include?('未核实')
+        errs << "#{label} 不能关联自己" if r['project'] == name
+        errs << "#{label} 关联的 #{r['project']} 没有登记（index.yaml 的 projects 下没有它；env list 看已有项目）" unless registered_keys.include?(r['project'].to_s)
+        errs << "#{label} 和前面的条目关联了同一个项目 #{r['project']}" if targets.include?(r['project'])
+        targets << r['project']
+      end
+    else
+      errs << 'relations 必须是列表，每条写 project（关联哪个已登记项目）和 type（是什么关系）'
+    end
   end
   if doc.key?('sources') && !doc['sources'].nil?
     unless doc['sources'].is_a?(Hash)
@@ -207,7 +273,8 @@ def check_project(path, name = File.basename(path, '.yaml'))
   unless missing.empty?
     infos << "还没登记的能力（用到时用 env init #{name} --with <段名> 补上）：#{missing.join(', ')}"
   end
-  warns << "repo 目录不存在：#{doc['repo']}" if doc['repo'] && !File.directory?(doc['repo'].to_s)
+  repo = dir_of(doc['repo'])
+  warns << "repo 目录不存在：#{repo}；可能还没 clone 到本机，或路径写错。用到时向用户确认并请用户 clone，不要猜路径" if repo && !File.directory?(repo)
   [errs, warns, infos]
 end
 
@@ -267,25 +334,39 @@ when 'check'
   exit 1 unless bad.zero?
 
 when 'init'
-  key, repo, purpose, with = ARGV[3], ARGV[4], ARGV[5], ARGV[6] || ''
+  key, repo, purpose, with, parent = ARGV[3], ARGV[4], ARGV[5], ARGV[6] || '', ARGV[7]
   abort '[env] 缺少项目名：env init <项目> ...' unless key
   abort '[env] 项目 key 只能用小写字母、数字、连字符' unless key =~ /\A[a-z0-9][a-z0-9-]*\z/
   wanted = with.split(',').map(&:strip).reject(&:empty?)
   bad = wanted - SKELETONS.keys
-  abort "[env] --with 只接受这些段：#{SKELETONS.keys.join(', ')}" unless bad.empty?
+  abort "[env] --with 只接受这些段：#{SKELETONS.keys.join(', ')}；所属系统群用 --parent <系统群 key>" unless bad.empty?
 
-  path = File.join(root, 'projects', "#{key}.yaml")
+  path = project_path(key)
   FileUtils.mkdir_p(File.dirname(path))
   created = !File.exist?(path)
   text = nil
   add = []
+  # 把一段骨架插进已有的行：插在规范顺序里排在它后面的第一个已有顶层键之前，前后各空一行
+  insert_section = lambda do |lines, s, body|
+    top = {}
+    lines.each_with_index do |line, i|
+      m = /\A([A-Za-z_][A-Za-z0-9_]*):/.match(line)
+      top[i] = m[1] if m
+    end
+    later = top.find { |_i, k| ORDER.index(k) > ORDER.index(s) }
+    at = later ? later[0] : lines.size
+    prefix = lines[at - 1] == "\n" ? [] : ["\n"]
+    suffix = later ? ["\n"] : []
+    lines.insert(at, *prefix, body, *suffix)
+  end
   if created
     if repo.to_s.empty? || purpose.to_s.strip.empty?
       abort '[env] 新建项目要提供仓库路径和用途：env init <项目> --repo <目录> --purpose <用途>'
     end
-    abort "[env] 仓库目录不存在：#{repo}" unless File.directory?(repo)
+    abort "[env] 仓库目录不存在：#{repo}；系统群没有自己的目录时写 --repo 不适用" unless File.directory?(repo) || repo == NA
     purpose = purpose.strip
-    text = "key: #{scalar(key)}\npurpose: #{scalar(purpose)}\nrepo: #{scalar(File.realpath(repo))}\n"
+    text = "key: #{scalar(key)}\npurpose: #{scalar(purpose)}\nrepo: #{repo == NA ? NA : scalar(File.realpath(repo))}\n"
+    text += "parent: #{scalar(parent)}\n" unless parent.to_s.empty?
     wanted.each { |s| text += "\n" + SKELETONS[s] }
   else
     if (!repo.to_s.empty? && !same_dir?(repo, Dir.pwd)) || !purpose.to_s.strip.empty?
@@ -294,21 +375,13 @@ when 'init'
     errs, = check_project(path)
     abort "[env] #{path} 不符合规范，先运行 env check #{key} 修复，再补段落" unless errs.empty?
     existing = YAML.load_file(path).keys
+    abort "[env] #{path} 已经有所属系统群；已有的值不通过 env init 修改，请直接编辑文件" if !parent.to_s.empty? && existing.include?('parent')
     add = wanted.reject { |s| existing.include?(s) }
-    unless add.empty?
+    unless add.empty? && parent.to_s.empty?
       lines = File.read(path).lines
-      # 从后往前插，前面段落的位置不受影响；每个段落插在规范顺序里排在它后面的第一个已有段落之前
-      add.sort_by { |s| -ORDER.index(s) }.each do |s|
-        top = {}
-        lines.each_with_index do |line, i|
-          m = /\A([A-Za-z_][A-Za-z0-9_]*):/.match(line)
-          top[i] = m[1] if m
-        end
-        later = top.find { |_i, k| ORDER.index(k) > ORDER.index(s) }
-        at = later ? later[0] : lines.size
-        prefix = lines[at - 1] == "\n" ? [] : ["\n"]
-        suffix = later ? ["\n"] : []
-        lines.insert(at, *prefix, SKELETONS[s], *suffix)
+      # 从后往前插，前面段落的位置不受影响
+      (add + (parent.to_s.empty? ? [] : ['parent'])).sort_by { |s| -ORDER.index(s) }.each do |s|
+        insert_section.call(lines, s, s == 'parent' ? "parent: #{scalar(parent)}\n" : SKELETONS[s])
       end
       text = lines.join
     end
@@ -342,6 +415,8 @@ when 'init'
   end
   if created
     puts "已创建 #{path}"
+  elsif add.empty? && text
+    puts "已在 #{path} 标上所属系统群 #{parent}"
   elsif add.any?
     puts "已在 #{path} 补上段落：#{add.join(', ')}"
   else

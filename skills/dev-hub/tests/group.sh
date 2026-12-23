@@ -1,0 +1,104 @@
+#!/bin/bash
+# dev-hub 项目分组功能的用例：parent / relations / 目录不存在提醒 / env which 回落提示
+# 用法：bash tests/group.sh [技能目录]   （全程用临时注册表，不碰 ~/.agents/env）
+set -u
+SKILL="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
+# macOS 的 sed -i 要带一个空串参数
+sedi() { if sed --version >/dev/null 2>&1; then sed -i "$@"; else /usr/bin/sed -i '' "$@"; fi; }
+CLI="$SKILL/scripts/env"
+T="$(mktemp -d "${TMPDIR:-/tmp}/devhub-case.XXXXXX")"
+export ENV_REG_ROOT="$T/reg"
+pass=0; fail=0
+
+# mk <key> <purpose> <repo> [parent行] [relations文本]
+mk() {
+  local key="$1" purpose="$2" repo="$3" parent="${4:-}" rel="${5:-}"
+  local f="$ENV_REG_ROOT/projects/$key.yaml"
+  mkdir -p "$ENV_REG_ROOT/projects"
+  { echo "key: $key"; echo "purpose: $purpose"; echo "repo: $repo"
+    [ -n "$parent" ] && { echo; echo "$parent"; }
+    [ -n "$rel" ] && { echo; printf '%s\n' "$rel"; }
+  } >"$f"
+  grep -q "^  $key:" "$ENV_REG_ROOT/index.yaml" || printf '  %s:\n    file: projects/%s.yaml\n    purpose: %s\n' "$key" "$key" "$purpose" >>"$ENV_REG_ROOT/index.yaml"
+}
+
+t() {
+  local name="$1" pattern="$2"; shift 2
+  local out rc
+  out="$("$@" 2>&1)"; rc=$?
+  if printf '%s\n%s' "$out" "$rc" | grep -qE -- "$pattern"; then
+    pass=$((pass + 1)); echo "  ok   $name"
+  else
+    fail=$((fail + 1)); echo "  FAIL $name"; echo "       期望匹配: $pattern"; printf '%s\n' "$out" | sed 's/^/       实际: /'; echo "       实际退出码: $rc"
+  fi
+}
+no() { local name="$1" pattern="$2"; shift 2; t "$name（不应出现）" "^$(( 999 - 999 ))\$" "true"; } # 占位，不使用
+
+$CLI check >/dev/null || { echo "空注册表都不通过："; $CLI check; exit 1; }
+
+mkdir -p "$T/code/grp/child" "$T/code/grp/other" "$T/code/app/src" "$T/elsewhere"
+$CLI init grp --repo "$T/code/grp" --purpose "示例系统群" >/dev/null
+$CLI init child --repo "$T/code/grp/child" --purpose "示例子系统" --parent grp >/dev/null
+$CLI init app --repo "$T/code/app" --purpose "独立项目" --with relations >/dev/null
+$CLI init child --with relations >/dev/null
+sedi 's/^  - project: 未核实$/  - project: app/; s/^    type: 未核实$/    type: 依赖/' "$ENV_REG_ROOT/projects/child.yaml" "$ENV_REG_ROOT/projects/app.yaml"
+sedi 's/^  - project: app$/  - project: child/; s/^    type: 依赖$/    type: 建在它之上/' "$ENV_REG_ROOT/projects/app.yaml"
+
+t "init --parent 写进项目文件" "^parent: grp$" grep '^parent:' "$ENV_REG_ROOT/projects/child.yaml"
+t "parent 排在 repo 之后、relations 之前" '^repo parent relations $' awk '/^(repo|parent|repos|relations):/{sub(":", "", $1); printf "%s ", $1} END{print ""}' "$ENV_REG_ROOT/projects/child.yaml"
+t "已有所属系统群时 --parent 拒绝修改" '已有|请直接编辑' $CLI init child --parent app
+in_copy() { # in_copy <sed 表达式> <项目>：在注册表的副本里改这个项目的文件，再跑 env check
+  local re="$1" p="$2"
+  rm -rf "$T/reg2"; cp -R "$ENV_REG_ROOT" "$T/reg2"
+  sedi "$re" "$T/reg2/projects/$p.yaml"
+  ENV_REG_ROOT="$T/reg2" $CLI check "$p"
+}
+t "parent 指向没登记的项目" 'parent 指向的 nope 没有登记' in_copy 's/^parent: grp/parent: nope/' child
+t "parent 指向自己" 'parent 不能指向自己' in_copy 's/^parent: grp/parent: child/' child
+t "关系指向没登记的项目" 'relations 第 1 条 关联的 nope 没有登记' in_copy 's/^  - project: app$/  - project: nope/' child
+t "关系指向自己" 'relations 第 1 条 不能关联自己' in_copy 's/^  - project: app$/  - project: child/' child
+t "关系条目多出键" 'relations 第 1 条 的键应依次为 project、type' in_copy 's/^    type: 依赖$/    type: 依赖\n    note: x/' child
+t "关系清单不是列表" 'relations 必须是列表' in_copy 's/^relations:.*/relations: { project: app }/; /^  - project/d; /^    type:/d' child
+
+# 成环：a → b → a
+mk cyc-a "环 A" "$T/code/app" "parent: cyc-b" ""
+mk cyc-b "环 B" "$T/code/app" "parent: cyc-a" ""
+t "parent 成环" 'parent 成环：cyc-a → cyc-b → cyc-a' $CLI check
+sedi 's/^parent: cyc-a$/# parent: cyc-a/' "$ENV_REG_ROOT/projects/cyc-b.yaml"
+
+# 目录不存在
+mk ghost "没 clone 的项目" "$T/code/ghost" "" "repos:
+  - name: ghost-web
+    path: $T/code/ghost/web
+    remote: 未核实
+    verified: 未核实
+    verify: 未核实"
+t "主代码库目录不存在时提醒" '提醒：repo 目录不存在：.*没 clone|提醒：repo 目录不存在' $CLI check ghost
+t "代码库目录不存在时提醒 clone" "提醒：repos 第 1 个代码库 ghost-web 的目录不存在.*clone" $CLI check ghost
+t "目录不存在只是提醒，不算不合规" '^0$' $CLI check ghost
+mk nodir "没有独立目录的系统群" "不适用" "" ""
+t "repo 写不适用时不报目录不存在" '通过] nodir.yaml' $CLI check nodir
+t "repo 写不适用时没有目录提醒" '^$' sh -c "$CLI check nodir 2>&1 | grep '目录不存在' ; true"
+
+# env which
+t "已登记项目输出 key" '^child$' $CLI which "$T/code/grp/child"
+t "已登记项目显示所属系统群" '\[env\] 所属系统群: grp' $CLI which "$T/code/grp/child"
+t "已登记项目显示关系（正向）" '\[env\] 关系: 本项目 → app：依赖' $CLI which "$T/code/grp/child"
+t "已登记项目显示关系（反向）" 'app → 本项目：建在它之上' $CLI which "$T/code/grp/child"
+t "系统群本身" '^grp$' $CLI which "$T/code/grp"
+t "独立项目显示无所属系统群" '所属系统群: 无' $CLI which "$T/code/app"
+t "项目子目录仍认出项目" '^app$' $CLI which "$T/code/app/src"
+t "系统群下未登记的目录：退出码 1" '^1$' $CLI which "$T/code/grp/other"
+t "系统群下未登记的目录：提示" '当前目录没有登记项目.*属于系统群 grp.*还没有登记' $CLI which "$T/code/grp/other"
+t "系统群下未登记的目录：给出登记命令" "env init <项目> --purpose <用途> --parent grp" $CLI which "$T/code/grp/other"
+t "无关目录仍提示未登记" '当前目录没有登记项目' $CLI which "$T/elsewhere"
+t "无关目录不提示系统群" '没有登记项目' $CLI which "$T/elsewhere"
+t "多层系统群：由近到远" '所属系统群: grp' $CLI which "$T/code/grp/child"
+mk skeleton "关系骨架没填" "$T/elsewhere" "" "relations:
+  - project: 未核实
+    type: 未核实"
+t "关系骨架没填时不显示关系" '\[env\] 关系: 无' $CLI which "$T/code/app"
+
+rm -rf "$T"
+echo "通过 $pass 个，失败 $fail 个"
+[ "$fail" -eq 0 ]

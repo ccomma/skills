@@ -55,10 +55,10 @@ die() { echo "[env] $*" >&2; exit 1; }
 usage() {
   cat <<'EOF'
 用法:
-  env which [目录]                            按目录找所属项目 key（默认当前目录，向上逐级匹配 repo）
+  env which [目录]                            按目录找所属项目 key（默认当前目录，向上逐级匹配 repo）；所属系统群和关系、没登记时的提示见标准错误
   env list                                    列出注册表里的项目
-  env init <project> [--repo 目录] [--purpose 用途] [--with logs,db]
-                                              新建项目文件并登记到 index.yaml；--with 追加指定段的骨架，已有的段不动
+  env init <project> [--repo 目录] [--purpose 用途] [--parent 系统群] [--with logs,db]
+                                              新建项目文件并登记到 index.yaml；--parent 标上所属系统群；--with 追加指定段的骨架，已有的段不动
   env check [project]                         按 schema.yaml 校验项目文件；不写项目则连同 index.yaml、来源、流程一起校验全部
   env show <project> [点号路径]               打印项目注册表原文，或某一条的值
   env logs <project> [--env test] [--minutes 30] [--limit 200] [--pretty] [--all-services] '<查询条件>'
@@ -190,30 +190,63 @@ cmd_list() {
     "$REG_ROOT/index.yaml"
 }
 
-# 按目录找所属项目：从该目录向上逐级匹配各项目登记的 repo 和代码库清单里的路径（两边都按真实路径比较）
+# 按目录找所属项目：从该目录向上逐级匹配各项目登记的 repo 和代码库清单里的路径（两边都按真实路径比较）。
+# 标准输出只有项目 key；所属系统群、关系，以及没登记时的提示都写到标准错误。
+# 没有登记的目录落在某个系统群（下面已经有成员项目）的目录下时，不把它算成这个系统群，而是提示「属于这个系统群，系统本身还没登记」
 cmd_which() {
-  local dir="${1:-$PWD}" rows key repo
+  local dir="${1:-$PWD}"
   dir="$(cd "$dir" 2>/dev/null && pwd -P)" || die "目录不存在: ${1:-$PWD}"
-  rows="$(ruby -ryaml -e 'd = YAML.load_file(ARGV[0]) || {}; base = File.dirname(ARGV[0]); (d["projects"] || {}).each { |k, v| y = begin; YAML.load_file(File.join(base, v["file"].to_s)) || {}; rescue => e; warn "[env] 项目 #{k} 的文件无法解析，已跳过：#{e.message.lines.first.to_s.strip}"; {}; end; ([y["repo"]] + ((y["repos"] || []).map { |e| e["path"] })).compact.each { |path| puts [k, path].join("\t") } }' "$REG_ROOT/index.yaml")"
-  while :; do
-    while IFS=$'\t' read -r key repo; do
-      [ -n "$key" ] || continue
-      if [ "$(cd "$repo" 2>/dev/null && pwd -P)" = "$dir" ]; then
-        echo "$key"
-        return 0
-      fi
-    done <<<"$rows"
-    [ "$dir" = "/" ] && break
-    dir="${dir%/*}"
-    [ -n "$dir" ] || dir="/"
-  done
-  echo "[env] 当前目录没有登记项目（${1:-$PWD}）；登记用 'env init <项目> --purpose <用途>'" >&2
-  return 1
+  ruby -ryaml -e '
+    index, dir = ARGV
+    base = File.dirname(index)
+    projs = {} # key => [项目文件内容, 已登记的目录（真实路径）]
+    ((YAML.load_file(index) || {})["projects"] || {}).each do |k, v|
+      y = begin
+        YAML.load_file(File.join(base, v["file"].to_s)) || {}
+      rescue StandardError => e
+        warn "[env] 项目 #{k} 的文件无法解析，已跳过：#{e.message.lines.first.to_s.strip}"
+        {}
+      end
+      paths = ([y["repo"]] + ((y["repos"].is_a?(Array) ? y["repos"] : []).map { |e| e.is_a?(Hash) ? e["path"] : nil })).compact
+      projs[k.to_s] = [y, paths.select { |p| p.is_a?(String) && !p.include?("未核实") && p != "不适用" && File.directory?(p) }.map { |p| File.realpath(p) }]
+    end
+    hit = nil
+    d = dir
+    until hit || d == "/"
+      hit = projs.find { |_k, (_, paths)| paths.include?(d) }
+      d = File.dirname(d) unless hit
+    end
+    if hit.nil?
+      warn "[env] 当前目录没有登记项目（#{dir}）；登记用 env init <项目> --purpose <用途>"
+      exit 1
+    end
+    key, (y, _) = hit
+    members = projs.count { |_k, (m, _)| m["parent"] == key }
+    if d != dir && members.positive?
+      warn "[env] 当前目录没有登记项目（#{dir}）；它属于系统群 #{key}（#{y["purpose"]}），这个目录对应的系统还没有登记。" \
+           "先用 env show #{key} 了解这个系统群，再确认当前目录是不是一个独立的系统：是，就用 env init <项目> --purpose <用途> --parent #{key} 登记；" \
+           "只是其中某个已登记项目的一部分，就把它的路径加进那个项目的代码库清单"
+      exit 1
+    end
+    puts key
+    chain = []
+    cur = y["parent"]
+    while cur.is_a?(String) && projs.key?(cur) && !chain.include?(cur)
+      chain << cur
+      cur = projs[cur][0]["parent"]
+    end
+    warn "[env] 所属系统群: #{chain.empty? ? "无（独立项目）" : chain.join(" > ") + "（由近到远）"}"
+    rel = []
+    unfinished = ->(r) { !r.is_a?(Hash) || r["project"].to_s.include?("未核实") } # 骨架里还没填的关系不显示
+    (y["relations"].is_a?(Array) ? y["relations"] : []).each { |r| rel << "本项目 → #{r["project"]}：#{r["type"]}" unless unfinished.call(r) }
+    projs.each { |k, (m, _)| (m["relations"].is_a?(Array) ? m["relations"] : []).each { |r| rel << "#{k} → 本项目：#{r["type"]}" if !unfinished.call(r) && r["project"].to_s == key } }
+    warn "[env] 关系: #{rel.empty? ? "无" : rel.join("；")}"
+  ' "$REG_ROOT/index.yaml" "$dir"
 }
 
-# 新建项目文件（或在已有文件里补段落骨架），并登记到 index.yaml；已有内容不改
+# 新建项目文件（或在已有文件里补段落骨架、标上所属系统群），并登记到 index.yaml；已有内容不改
 cmd_init() {
-  local key="${1:-}" repo="$PWD" purpose="" with=""
+  local key="${1:-}" repo="$PWD" purpose="" with="" parent=""
   [ -n "$key" ] || { usage; exit 1; }
   shift
   while [ $# -gt 0 ]; do
@@ -221,11 +254,12 @@ cmd_init() {
       --repo) repo="${2:-}"; shift 2 ;;
       --purpose) purpose="${2:-}"; shift 2 ;;
       --with) with="${2:-}"; shift 2 ;;
+      --parent) parent="${2:-}"; shift 2 ;;
       -*) die "未知参数 $1" ;;
       *) die "多余参数 $1" ;;
     esac
   done
-  ruby "$SELF_DIR/registry.rb" "$REG_ROOT" "$SCHEMA" init "$key" "$repo" "$purpose" "$with"
+  ruby "$SELF_DIR/registry.rb" "$REG_ROOT" "$SCHEMA" init "$key" "$repo" "$purpose" "$with" "$parent"
 }
 
 cmd_check() {

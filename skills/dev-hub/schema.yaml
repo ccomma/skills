@@ -4,13 +4,16 @@
 # 要改格式，只改这个文件，不要在注册表文件里另起写法。
 #
 # 通用规则：
-# 1. 出现本文件没有定义的键，校验不通过。适用范围：来源文件、流程文件，以及项目文件的 repos / members / sources 三段。
+# 1. 出现本文件没有定义的键，校验不通过。适用范围：来源文件、流程文件，以及项目文件的 parent、repos、relations、members、sources。
 #    项目文件的环境段（services、local、entry、deploy、health、logs、config、db、api、credentials、docs）原样保留，
 #    仍只检查必备字段，段内其他键不逐个限制。
 # 2. verified 是核实日期（以 YYYY-MM-DD 开头），verify 是可执行的核实命令。拿不准的值写「未核实」，原因写在 # 注释里；CLI 会拒绝使用未核实的值。
 # 3. 凭证只写取用方式（密钥文件名、钥匙串条目名、命令、用户名）；密码、私钥、token 不写。唯一的例外是 dev 环境的测试账号：
 #    写在项目文件 credentials.dev_test 下，允许明文（用户同意后才能这样登记）。
 # 4. 注释随意写，校验不看注释。
+# 5. 项目是一个业务系统（一个业务域一个项目），域内各服务是它的代码库，不是各自的项目。项目可以属于一个系统群（parent），
+#    也可以和其他项目有非父子的关系（relations）；系统群本身也用普通项目文件登记。登记的目录不存在时 env check 会提醒：
+#    可能是还没 clone 到本机，或路径写错；用到时向用户确认并请用户 clone，不要猜路径。
 
 version: 1
 stale_days: 30 # verified 距今超过这么多天，CLI 读取时会提醒重新核实
@@ -19,7 +22,9 @@ stale_days: 30 # verified 距今超过这么多天，CLI 读取时会提醒重�
 top:
   - { key: key,         required: true } # 项目标识；与文件名、index.yaml 里的键一致
   - { key: purpose,     required: true } # 一句话用途
-  - { key: repo,        required: true } # 主代码库的本地路径；env which 按它匹配目录，部署、跑测试默认用它
+  - { key: repo,        required: true } # 主代码库的本地路径；env which 按它匹配目录，部署、跑测试默认用它。系统群没有自己的目录时写 不适用（并注明原因）
+  - { key: parent }                        # 所属系统群（可选）：另一个已登记项目的 key；不写就是独立项目。一个项目最多属于一个系统群，不能指向自己，不能成环（env init <项目> --parent <系统群 key>）
+  - { key: relations }                     # 关系清单（可选，不是环境事实）：本项目和其他项目的非父子关系（建在什么之上、替代什么、依赖什么）
   - { key: repos }                        # 代码库清单（不是环境事实）：一个项目可以有多个代码库
   - { key: sources }                       # 来源绑定（不是内置命令读取的那些来源）：绑定了哪些来源、每个来源需要本项目提供的取值
   - { key: usage }                        # 这个项目对 index.yaml 里 policy 的放宽或补充（约定，不是环境事实）
@@ -45,6 +50,10 @@ skeletons:
         remote: 未核实
         verified: 未核实
         verify: 未核实
+  relations: |
+    relations: # 关系清单：每条依次写 project（另一个已登记项目的 key）、type（是什么关系，例如 建在它之上 / 替代 / 依赖）；所属系统群不写在这里，写 parent
+      - project: 未核实
+        type: 未核实
   sources: |
     sources: {} # 来源绑定：来源 key → 本项目提供给它的取值（键名只能取该来源文件 project_fields 列出的），每条绑定写 verified 和 verify。内置命令读取的来源仍在对应的环境段里写 platform: <来源 key>
   usage: |
@@ -120,6 +129,8 @@ skeletons:
 
 # repos 每个代码库条目的键；deploy 只在带 --repo 参数部署这个代码库时用到
 repo_entry: [name, path, remote, deploy, verified, verify]
+# relations 每条关系的键
+relation_entry: [project, type]
 
 # ======== 来源文件 sources/<key>.yaml ========
 # 来源是项目之外的一切：日志、配置中心、数据库、发布系统、禅道、GitLab、本地代码……一个来源一个文件，与项目无关。
