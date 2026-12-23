@@ -97,7 +97,7 @@ t "多层系统群：由近到远" '所属系统群: grp' $CLI which "$T/code/gr
 mk skeleton "关系骨架没填" "$T/elsewhere" "" "relations:
   - project: 未核实
     type: 未核实"
-t "关系骨架没填时不显示关系" '\[env\] 关系: 无' $CLI which "$T/code/app"
+t "关系骨架没填时不显示关系" '\[env\] 关系: 无' $CLI which "$T/elsewhere"
 
 rm -rf "$T"
 echo "通过 $pass 个，失败 $fail 个"
