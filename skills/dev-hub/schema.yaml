@@ -136,7 +136,7 @@ source:
     - project_fields 列出由项目提供的键（例如流过滤、命名空间、库名）；不能包含 verified、verify、platform
     - "access 是访问方式：entry 是入口（一个地址，或按环境写 dev: / test:），credentials 是凭证取用方式（免鉴权时写明）"
     - operations 是操作清单，每个操作依次写 name、desc、effect、invoke、params、optional；invoke 是 command 时还要写 run，是 skill 时还要写 skill
-    - effect 写 read（只读）或 write（会改动数据）；流程引用 write 的操作时自动要求等用户确认，只能加严，不能放宽
+    - effect 写 read（只读）、write（会改动数据）或 seed（造测试数据）；流程引用 write 的操作时自动要求等用户确认，只能加严，不能放宽；seed 不自动要求确认，流程里需要时用 confirm: yes 加严
     - invoke 写 agent（由智能体用自己的工具完成）、skill（调用 skill 指定的技能）或 command（执行 run 这条命令，参数用 <参数名> 占位）
     - params 列出需要传入的参数名；run 里出现的 <参数名> 都要在 params 里
     - "facts 是来源特有的事实：名称 → { desc: 用途说明, value: 取值, verify: 核实方式 }；没有时写 {}"

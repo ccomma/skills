@@ -134,7 +134,7 @@ def check_source(path, name = File.basename(path, '.yaml'))
       elsif oname !~ /未核实/
         errs << "#{label} 的 name 只能用小写字母、数字、连字符，现在是 #{oname}"
       end
-      errs << "#{label} 的 effect 只能写 read（只读）或 write（会改动数据），现在是 #{op['effect']}" unless %w[read write].include?(op['effect'])
+      errs << "#{label} 的 effect 只能写 read（只读）、write（会改动数据）或 seed（造测试数据），现在是 #{op['effect']}" unless %w[read write seed].include?(op['effect'])
       case op['invoke']
       when 'command'
         errs << "#{label} 的实现方式是 command，必须写 run（要执行的命令）" if op['run'].to_s.strip.empty?
