@@ -30,6 +30,7 @@ top:
   - { key: db,          fact: true }      # 数据库入口
   - { key: api,         fact: true }      # 项目自己提供的接口或造数入口
   - { key: credentials, fact: true }      # 凭证取用方式
+  - { key: members }                       # 项目各部分的负责人（不是环境事实）：前端、后端等各是谁、禅道账号名
   - { key: docs }                         # 文档依据（不是环境事实）
 
 # env init <项目> --with <段名> 时，按这里的原文插入；段名只能取这里的键
@@ -95,6 +96,11 @@ skeletons:
     credentials: # 凭证取用方式：密钥文件名、钥匙串条目名、用户名可以写；密码、私钥、token 不写。dev 测试账号是例外，写在 dev_test: { username, password } 下，允许明文
       verified: 未核实
       verify: 未核实
+  members: |
+    members: # 项目各部分的负责人（不是环境事实）：每条写 part（负责的部分，例如 前端 / 后端 / 测试）、name（姓名）、zentao（禅道里的账号名，转派 Bug 时用）
+      - part: 未核实
+        name: 未核实
+        zentao: 未核实
   docs: |
     docs: # 文档依据（不是环境事实）：每条写 name 和 where（本地绝对路径或链接），kind 写 需求 / 排期 / 接口 / 用例 等
       - name: 未核实
