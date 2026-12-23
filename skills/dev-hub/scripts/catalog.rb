@@ -1,14 +1,14 @@
 #!/usr/bin/env ruby
-# 平台能力清单（platforms/）和流程配方（flows/）的生成、校验与计划，由 scripts/env 调用；格式规范同样来自 schema.yaml。
+# 来源（sources/）和流程（flows/）的生成、校验与计划，由 scripts/env 调用；格式规范同样来自 schema.yaml。
 #   ruby catalog.rb <注册表根目录> <schema.yaml> check
-#       校验全部平台文件与流程文件；有不合规的退出码为 1
-#   ruby catalog.rb <注册表根目录> <schema.yaml> platform list
-#   ruby catalog.rb <注册表根目录> <schema.yaml> platform init <key> --capability <能力> --purpose <用途>
+#       校验全部来源文件与流程文件；有不合规的退出码为 1
+#   ruby catalog.rb <注册表根目录> <schema.yaml> source list
+#   ruby catalog.rb <注册表根目录> <schema.yaml> source init <key> --purpose <用途>
 #   ruby catalog.rb <注册表根目录> <schema.yaml> flow list
 #   ruby catalog.rb <注册表根目录> <schema.yaml> flow init <key> --purpose <用途>
 #   ruby catalog.rb <注册表根目录> <schema.yaml> flow plan <流程> <项目> [环境]
-#       逐步检查这个流程在该项目上能不能做：哪些步骤就绪、哪些能力没有登记或没核实、要向用户问什么；
-#       技能步骤列出调用哪个技能、传什么参数，人工步骤列出在哪里等用户
+#       逐步检查这个流程在该项目上能不能做：哪些步骤就绪、哪些来源没有绑定或没核实、要向用户问什么；
+#       来源操作列出执行什么，技能步骤列出调用哪个技能，人工步骤列出在哪里等用户
 require 'yaml'
 require 'fileutils'
 require_relative 'registry_lib'
@@ -17,31 +17,47 @@ Encoding.default_external = Encoding::UTF_8
 
 ROOT, schema_path, KIND, mode = ARGV
 unless ROOT && schema_path && File.file?(schema_path) && KIND
-  abort '[env] 用法: ruby catalog.rb <注册表根目录> <schema.yaml> check | platform list|init | flow list|init|plan'
+  abort '[env] 用法: ruby catalog.rb <注册表根目录> <schema.yaml> check | source list|init | flow list|init|plan'
 end
 
 SCHEMA = YAML.load_file(schema_path)
-PLATFORM_FIXED = SCHEMA.dig('platform', 'fixed') || []
+SOURCE_FIXED = SCHEMA.dig('source', 'fixed') || []
+SOURCE_OPTIONAL = %w[provider project_fields]
+ACCESS_KEYS = SCHEMA.dig('source', 'access_keys') || []
+OPERATION_KEYS = SCHEMA.dig('source', 'operation_keys') || []
+OPERATION_REQUIRED = %w[name desc effect invoke params optional]
 KEY_RE = /\A[a-z0-9][a-z0-9-]*\z/
+YES_NO = [true, false, 'yes', 'no'].freeze
 
 # 流程文件的必备键从骨架里取：把占位符换成普通值后再解析
 def flow_spec
   doc = YAML.load(SCHEMA.dig('flow', 'skeleton').gsub(/\{\{\w+\}\}/, 'x'))
-  [doc.keys, doc['steps'][0].keys]
+  doc.keys
 end
-FLOW_KEYS, STEP_KEYS = flow_spec
-# 步骤类型由每一步的第二个键决定（格式规范在 schema.yaml 的 flow.step_types）；骨架里第一步用的是平台步骤
+FLOW_KEYS = flow_spec
+# 步骤类型由每一步的第二个键决定（格式规范在 schema.yaml 的 flow.step_types）
 STEP_TYPES = SCHEMA.dig('flow', 'step_types') || {}
-STEP_BASE = STEP_KEYS.reject { |k| STEP_TYPES.key?(k) } # 类型键之外的键，依次是 name、do、confirm
+STEP_EXTRA = %w[with do confirm optional]
 
-def platform_path(key)
-  File.join(ROOT,'platforms', "#{key}.yaml")
+def source_path(key)
+  File.join(ROOT, 'sources', "#{key}.yaml")
+end
+
+def flow_path(key)
+  File.join(ROOT, 'flows', "#{key}.yaml")
 end
 
 def registered_projects
-  index = File.join(ROOT,'index.yaml')
+  index = File.join(ROOT, 'index.yaml')
   return [] unless File.file?(index)
   ((YAML.load_file(index) || {})['projects'] || {}).keys.map(&:to_s)
+end
+
+def load_source(key)
+  return nil unless File.file?(source_path(key))
+  YAML.load_file(source_path(key)) || {}
+rescue StandardError
+  {}
 end
 
 # 读一个文件，返回 [内容, 错误信息]；读不到时内容为空数组
@@ -56,17 +72,26 @@ def read_hash(path, label)
   [doc, nil]
 end
 
+def ordered?(keys, order)
+  keys == keys.sort_by { |k| order.index(k) }
+end
+
+def yes_no_ok?(value)
+  YES_NO.include?(value) || value.to_s == '未核实'
+end
+
 # ---- 校验 ----
 
-def check_platform(path, name = File.basename(path, '.yaml'))
+def check_source(path, name = File.basename(path, '.yaml'))
   doc, err = read_hash(path, name)
   return [[err], []] if err
   errs = []
   infos = []
-  errs << "文件开头三个键依次是 key、capability、purpose，现在是 #{doc.keys.first(3).join(', ')}" unless doc.keys.first(3) == %w[key capability purpose]
-  fixed = doc.keys & PLATFORM_FIXED
-  sorted = fixed.sort_by { |k| PLATFORM_FIXED.index(k) }
-  errs << "固定键的顺序应为 #{sorted.join(', ')}，现在是 #{fixed.join(', ')}" unless fixed == sorted
+  unknown = doc.keys - SOURCE_FIXED
+  errs << "有规范里没有的键：#{unknown.join('、')}（只能是 #{SOURCE_FIXED.join(', ')}，见 schema.yaml）" unless unknown.empty?
+  present = doc.keys & SOURCE_FIXED
+  errs << "键的顺序应为 #{present.sort_by { |k| SOURCE_FIXED.index(k) }.join(', ')}，现在是 #{present.join(', ')}" unless ordered?(present, SOURCE_FIXED)
+  (SOURCE_FIXED - SOURCE_OPTIONAL).each { |k| errs << "缺少必备键 #{k}" unless doc.key?(k) }
   errs << "key 应为 #{name}（与文件名一致）" unless doc['key'].to_s == name
   errs.concat(check_verified(doc, name))
   if doc.key?('provider')
@@ -78,13 +103,89 @@ def check_platform(path, name = File.basename(path, '.yaml'))
     bad = (fields.is_a?(Array) ? fields : []) & %w[verified verify platform]
     errs << "project_fields 不能包含 #{bad.join('、')}" unless bad.empty?
   end
-  facts = doc.reject { |k, _| PLATFORM_FIXED.include?(k) }
-  pending = unverified_paths(facts, '', [])
+  access = doc['access']
+  if access.is_a?(Hash)
+    bad = access.keys - ACCESS_KEYS
+    errs << "access 有规范里没有的键：#{bad.join('、')}（只能是 #{ACCESS_KEYS.join(', ')}）" unless bad.empty?
+    errs << 'access 缺少入口 entry（一个地址，或按环境写 dev: / test:）' unless access.key?('entry') && !access['entry'].nil?
+    errs << 'access 缺少凭证取用方式 credentials（免鉴权时也要写明）' unless access.key?('credentials') && access['credentials'].to_s.strip.length > 0
+    errs << 'access.entry 只能是一个地址，或按环境写的「环境: 地址」' unless access['entry'].is_a?(String) || access['entry'].is_a?(Hash) || access['entry'].nil?
+  else
+    errs << 'access 必须是「键: 值」的形式（entry、credentials）'
+  end
+  ops = doc['operations']
+  unless ops.is_a?(Array) && !ops.empty?
+    errs << 'operations 至少要有一个操作'
+  else
+    names = []
+    ops.each_with_index do |op, i|
+      label = "第 #{i + 1} 个操作"
+      unless op.is_a?(Hash)
+        errs << "#{label} 必须是「键: 值」的形式"
+        next
+      end
+      bad = op.keys - OPERATION_KEYS
+      errs << "#{label} 有规范里没有的键：#{bad.join('、')}（只能是 #{OPERATION_KEYS.join(', ')}）" unless bad.empty?
+      errs << "#{label} 的键顺序应为 #{(op.keys & OPERATION_KEYS).sort_by { |k| OPERATION_KEYS.index(k) }.join(', ')}，现在是 #{(op.keys & OPERATION_KEYS).join(', ')}" unless ordered?(op.keys & OPERATION_KEYS, OPERATION_KEYS)
+      OPERATION_REQUIRED.each { |k| errs << "#{label} 缺少必备字段 #{k}" unless op.key?(k) }
+      oname = op['name'].to_s
+      if oname =~ KEY_RE
+        names << oname
+      elsif oname !~ /未核实/
+        errs << "#{label} 的 name 只能用小写字母、数字、连字符，现在是 #{oname}"
+      end
+      errs << "#{label} 的 effect 只能写 read（只读）或 write（会改动数据），现在是 #{op['effect']}" unless %w[read write].include?(op['effect'])
+      case op['invoke']
+      when 'command'
+        errs << "#{label} 的实现方式是 command，必须写 run（要执行的命令）" if op['run'].to_s.strip.empty?
+        errs << "#{label} 的实现方式是 command，不能写 skill" if op.key?('skill')
+        params = op['params'].is_a?(Array) ? op['params'] : []
+        used = op['run'].to_s.scan(/<([^<>]+)>/).flatten.uniq
+        errs << "#{label} 的 run 里用到的参数 #{(used - params).join('、')} 没有列在 params 里" unless (used - params).empty?
+      when 'skill'
+        errs << "#{label} 的实现方式是 skill，必须写 skill（技能名）" if op['skill'].to_s.strip.empty?
+        errs << "#{label} 的实现方式是 skill，不能写 run" if op.key?('run')
+      when 'agent'
+        errs << "#{label} 的实现方式是 agent，不能写 run 或 skill" if op.key?('run') || op.key?('skill')
+      else
+        errs << "#{label} 的 invoke 只能写 agent、skill 或 command，现在是 #{op['invoke']}"
+      end
+      errs << "#{label} 的 params 必须是参数名列表" if op.key?('params') && !(op['params'].is_a?(Array) && op['params'].all?(String))
+      errs << "#{label} 的 optional 只能写 yes 或 no，现在是 #{op['optional']}" if op.key?('optional') && !yes_no_ok?(op['optional'])
+    end
+    dups = names.group_by(&:itself).select { |_n, xs| xs.size > 1 }.keys
+    errs << "操作重名：#{dups.join('、')}" unless dups.empty?
+  end
+  facts = doc['facts']
+  if facts.nil?
+    errs << '缺少 facts（来源特有的事实）；没有时写 {}'
+  elsif facts.is_a?(Hash)
+    facts.each do |fname, fact|
+      unless fact.is_a?(Hash) && fact.keys == %w[desc value verify]
+        errs << "facts.#{fname} 必须依次写 desc（用途说明）、value（取值）、verify（核实方式）"
+        next
+      end
+      errs << "facts.#{fname} 的 desc 不能为空" if fact['desc'].to_s.strip.empty?
+      errs << "facts.#{fname} 的 verify（核实方式）不能为空" if fact['verify'].to_s.strip.empty?
+    end
+  else
+    errs << 'facts 必须是「名称: { desc, value, verify }」的形式；没有时写 {}'
+  end
+  pending = unverified_paths({ 'access' => access, 'facts' => facts.is_a?(Hash) ? facts.transform_values { |f| f.is_a?(Hash) ? f['value'] : f } : nil }, '', [])
   infos << "未核实的值（用到时 CLI 会拒绝使用）：#{pending.join('、')}" unless pending.empty?
-  each_scalar(facts, '') do |p, v|
+  each_scalar({ 'access' => access, 'facts' => facts, 'operations' => ops.is_a?(Array) ? ops.map { |o| o.is_a?(Hash) ? o['run'] : nil } : nil }, '') do |p, v|
     errs << "#{p.sub(/\A\./, '')} 疑似明文密钥；只写取用方式（密钥文件名、钥匙串条目名、用户名）" if secret_like?(v)
   end
   [errs, infos]
+end
+
+# 流程步骤里引用的来源操作：返回 [来源文件内容, 操作]；来源或操作不存在时返回 nil
+def operation_of(ref)
+  skey, oname = ref.split('.', 2)
+  src = load_source(skey.to_s)
+  return nil unless src
+  op = (src['operations'] || []).find { |o| o.is_a?(Hash) && o['name'].to_s == oname }
+  op ? [src, op] : nil
 end
 
 def check_flow(path, name = File.basename(path, '.yaml'))
@@ -101,47 +202,56 @@ def check_flow(path, name = File.basename(path, '.yaml'))
   end
   steps.each_with_index do |s, i|
     label = "第 #{i + 1} 步"
-    unless step_shape_ok?(s)
-      errs << "#{label} 的键应依次为 name、#{STEP_TYPES.keys.join(' / ')}（三选一）、do、confirm，可在末尾加 optional"
+    type = s.is_a?(Hash) ? s.keys[1] : nil
+    unless STEP_TYPES.key?(type) && (s.keys - STEP_EXTRA) == ['name', type] && ordered?(s.keys & STEP_EXTRA, STEP_EXTRA)
+      errs << "#{label} 的键应依次为 name、#{STEP_TYPES.keys.join(' / ')}（四选一）、with、do、confirm、optional，后面四个没有时不写"
       next
     end
-    value = s['confirm']
-    valid = value == true || value == false || %w[yes no 未核实].include?(value.to_s)
-    errs << "#{label} 的 confirm 只能写 yes 或 no，现在是 #{value}" unless valid
-    if s.key?('optional')
-      value = s['optional']
-      errs << "#{label} 的 optional 只能写 yes 或 no，现在是 #{value}" unless value == true || value == false || %w[yes no 未核实].include?(value.to_s)
+    errs << "#{label} 的 name（做什么）不能为空" if s['name'].to_s.strip.empty?
+    if s.key?('with') && !s['with'].is_a?(Hash)
+      errs << "#{label} 的 with 必须是「参数: 值」的形式"
     end
-    case s.keys[1]
+    case type
     when 'uses'
-      next if s['uses'].to_s == '未核实'
-      uses = s['uses'].to_s
-      errs << "#{label} 的 uses 只能写平台 key（小写字母、数字、连字符），现在是 #{uses}" unless uses =~ KEY_RE
-      errs << "#{label} 用到的平台能力 #{uses} 没有登记（platforms/#{uses}.yaml 不存在）" unless File.file?(platform_path(uses))
-    when 'skill'
-      skill = s['skill']
-      unless skill.is_a?(Hash) && (skill.keys == ['name'] || skill.keys == %w[name with]) && skill['name'].to_s =~ /\S/
-        errs << "#{label} 的 skill 要写 name: <技能名>，有参数时再加 with: {参数: 值}"
+      ref = s['uses'].to_s
+      if ref.include?('未核实')
+        next
+      elsif ref !~ /\A[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*\z/
+        errs << "#{label} 的 uses 要写 <来源 key>.<操作名>，现在是 #{ref}"
+        next
+      elsif operation_of(ref).nil?
+        skey = ref.split('.', 2).first
+        errs << File.file?(source_path(skey)) ? "#{label} 用到的操作 #{ref} 没有登记（sources/#{skey}.yaml 的 operations 里没有它）" : "#{label} 用到的来源 #{skey} 没有登记（sources/#{skey}.yaml 不存在）"
         next
       end
-      errs << "#{label} 的 skill.name 未核实，先写明调用哪个技能" if skill['name'].to_s.include?('未核实')
-      errs << "#{label} 的 skill.with 必须是「参数: 值」的形式" if skill.key?('with') && !skill['with'].is_a?(Hash)
+      op = operation_of(ref)[1]
+      errs << "#{label} 的 optional 只能写 yes，而且只能加在引用操作的步骤上" if s.key?('optional') && !(s['optional'] == true || s['optional'].to_s == 'yes')
+      unless s['confirm'].nil? || s['confirm'] == true || s['confirm'].to_s == 'yes'
+        errs << "#{label} 的 confirm 只能写 yes（在操作自带的确认规则上加严），不能放宽；确认规则由操作的 effect 决定，不写 confirm 时按它执行"
+      end
+      if s.key?('with')
+        params = op['params'].is_a?(Array) ? op['params'] : []
+        bad = s['with'].keys - params
+        errs << "#{label} 传的参数 #{bad.join('、')} 不在操作 #{ref} 的 params 里（#{params.join('、')}）" unless bad.empty?
+      end
+    when 'skill'
+      errs << "#{label} 的 skill 要写技能名" if s['skill'].to_s.strip.empty? || s['skill'].to_s.include?('未核实')
+      errs << "#{label} 是技能步骤，confirm 必写 yes 或 no（yes：有副作用，执行前先回显目标来源并等用户确认）" unless yes_no_ok?(s['confirm'])
+      errs << "#{label} 是技能步骤，不写 optional（本会话没有这个技能时自动跳过）" if s.key?('optional')
     when 'manual'
       errs << "#{label} 是人工步骤，manual 要写明让用户做什么或确认什么" if s['manual'].to_s.strip.empty? || s['manual'].to_s.include?('未核实')
-      errs << "#{label} 是人工步骤，不能加 optional（人工步骤没有可跳过的条件）" if s.key?('optional')
+      errs << "#{label} 是人工步骤，不写 confirm（停不停由 manual 的说明决定）" if s.key?('confirm')
+      errs << "#{label} 是人工步骤，不写 optional（人工步骤没有可跳过的条件）" if s.key?('optional')
     when 'flow'
       sub = s['flow'].to_s
       errs << "#{label} 的 flow 要写另一个流程的 key（小写字母、数字、连字符），现在是 #{sub}" unless sub =~ KEY_RE
       errs << "#{label} 调用的流程 #{sub} 没有登记（flows/#{sub}.yaml 不存在）" unless File.file?(flow_path(sub))
       errs << "#{label} 调用的流程就是本流程（#{name}），流程不能调用自己" if sub == name
-      errs << "#{label} 是子流程步骤，不能加 optional（子流程里的步骤自己决定要不要跳过）" if s.key?('optional')
+      errs << "#{label} 是子流程步骤，不写 confirm（确认规则由子流程里各步骤自己决定）" if s.key?('confirm')
+      errs << "#{label} 是子流程步骤，不写 optional（子流程里的步骤自己决定要不要跳过）" if s.key?('optional')
     end
   end
   [errs, []]
-end
-
-def flow_path(key)
-  File.join(ROOT, 'flows', "#{key}.yaml")
 end
 
 # 一个流程通过子流程步骤调用了哪些流程
@@ -170,29 +280,6 @@ def flow_loop(flows)
   found
 end
 
-# 一步的键：name、类型键（第二个）、do、confirm，可在末尾加 optional
-def step_shape_ok?(s)
-  return false unless s.is_a?(Hash) && STEP_TYPES.key?(s.keys[1])
-  (s.keys - %w[optional]) == [STEP_BASE[0], s.keys[1], *STEP_BASE[1..-1]] &&
-    (!s.key?('optional') || s.keys.last == 'optional')
-end
-
-# 一步在计划里的标签和要用的东西
-def step_head(s)
-  case s.keys[1]
-  when 'skill'
-    skill = s['skill']
-    params = skill['with'].is_a?(Hash) ? skill['with'].map { |k, v| "#{k}=#{v}" }.join('、') : ''
-    ["技能 #{skill['name']}", params.empty? ? '不传参数' : "参数：#{params}"]
-  when 'manual'
-    ['人工', "执行到这里停下：#{s['manual']}；等用户完成或确认后再继续"]
-  when 'flow'
-    ["子流程 #{s['flow']}", nil]
-  else
-    [s['uses'].to_s, nil]
-  end
-end
-
 def print_report(path, result)
   errs, infos = result
   if errs.empty?
@@ -205,15 +292,15 @@ def print_report(path, result)
 end
 
 def cmd_check
-  plat_dir = File.join(ROOT,'platforms')
-  files = Dir[File.join(plat_dir, '*.yaml')].sort + Dir[File.join(ROOT,'flows', '*.yaml')].sort
-  results = files.map { |f| [f, send(File.dirname(f) == plat_dir ? :check_platform : :check_flow, f)] }
+  src_dir = File.join(ROOT, 'sources')
+  files = Dir[File.join(src_dir, '*.yaml')].sort + Dir[File.join(ROOT, 'flows', '*.yaml')].sort
+  results = files.map { |f| [f, send(File.dirname(f) == src_dir ? :check_source : :check_flow, f)] }
   results.each { |f, r| print_report(f, r) }
-  loop = flow_loop(files.reject { |f| File.dirname(f) == plat_dir }.map { |f| File.basename(f, '.yaml') })
+  loop = flow_loop(files.reject { |f| File.dirname(f) == src_dir }.map { |f| File.basename(f, '.yaml') })
   puts "[不合规] 流程之间循环调用：#{loop}；把双方都要的步骤抽成一个更小的流程，让它们各自调用它" if loop
   bad = results.count { |_f, r| !r[0].empty? } + (loop ? 1 : 0)
-  n_plat = files.count { |f| File.dirname(f) == plat_dir }
-  puts bad.zero? ? "全部 #{n_plat} 个平台文件、#{files.size - n_plat} 个流程文件符合规范" : "共 #{bad} 个文件不合规，改完重新运行 env check"
+  n_src = files.count { |f| File.dirname(f) == src_dir }
+  puts bad.zero? ? "全部 #{n_src} 个来源文件、#{files.size - n_src} 个流程文件符合规范" : "共 #{bad} 个文件不合规，改完重新运行 env check"
   exit 1 unless bad.zero?
 end
 
@@ -227,7 +314,7 @@ def write_from_skeleton(path, name, pairs)
   end
   tmp = "#{path}.init-tmp"
   File.write(tmp, text)
-  errs, = send(KIND =='platform' ? :check_platform : :check_flow, tmp, name)
+  errs, = send(KIND == 'source' ? :check_source : :check_flow, tmp, name)
   File.delete(tmp)
   abort "[env] 生成的内容不符合规范，未写入：#{errs.first}" unless errs.empty?
   FileUtils.mkdir_p(File.dirname(path))
@@ -246,27 +333,55 @@ def parse_flags(args, allowed)
   out
 end
 
-# 一步能不能做：返回 [状态说明, 还缺什么（没核实的值）, 是否要问用户, 问用户的原因（no_platform 平台没登记 / no_provider 提供方项目没登记 / no_project 项目自己没登记）]
-def step_status(uses, project_key, proj)
-  return ['没有登记这种能力', '', true, 'no_platform'] unless File.file?(platform_path(uses))
-  plat = YAML.load_file(platform_path(uses)) || {}
-  cap = plat['capability'] || uses
-  pending = unverified_paths(plat.reject { |k, _| %w[verified verify].include?(k) }, '', [])
-  pending << '平台的核实日期' if plat['verified'].to_s.start_with?('未核实')
-  provider = plat['provider'].to_s
+# 一步能不能做：返回 [状态说明, 还缺什么（没核实的值）, 是否要问用户, 问用户的原因（no_source 来源没登记 / no_provider 提供方项目没登记 / no_project 项目没有绑定）]
+def step_status(skey, oname, project_key, proj)
+  return ['没有登记这个来源', '', true, 'no_source'] unless File.file?(source_path(skey))
+  src, = operation_of("#{skey}.#{oname}")
+  return ["来源 #{skey} 没有登记操作 #{oname}", '', true, 'no_source'] unless src
+  pending = unverified_paths({ 'access' => src['access'], 'facts' => (src['facts'] || {}).transform_values { |f| f.is_a?(Hash) ? f['value'] : f } }, '', [])
+  pending << '来源的核实日期' if src['verified'].to_s.start_with?('未核实')
+  provider = src['provider'].to_s
+  fields = src['project_fields'].is_a?(Array) ? src['project_fields'] : []
   if !provider.empty?
     return ["提供方项目 #{provider} 没有登记", '', true, 'no_provider'] unless registered_projects.include?(provider)
     source = "由项目 #{provider} 提供"
-  else
-    secs = proj.select { |_k, v| v.is_a?(Hash) && v['platform'] == uses }.keys
-    return ["项目 #{project_key} 没有登记「#{cap}」", '', true, 'no_project'] if secs.empty?
-    source = "#{project_key} 的 #{secs.join('、')} 段"
+  elsif !fields.empty?
+    secs = proj.select { |_k, v| v.is_a?(Hash) && v['platform'] == skey }.keys
+    bound = proj['sources'].is_a?(Hash) ? proj['sources'][skey] : nil
+    if secs.empty? && bound.nil?
+      return ["项目 #{project_key} 没有绑定来源 #{skey}", '', true, 'no_project']
+    end
     secs.each do |sec|
       pending.concat(unverified_paths(proj[sec].reject { |k, _| %w[verified verify platform].include?(k) }, sec, []))
       pending << "#{sec} 段的核实日期" if proj[sec]['verified'].to_s.start_with?('未核实')
     end
+    if bound.is_a?(Hash)
+      pending.concat(unverified_paths(bound.reject { |k, _| %w[verified verify].include?(k) }, "sources.#{skey}", []))
+      pending << "sources.#{skey} 的核实日期" if bound['verified'].to_s.start_with?('未核实')
+    end
+    source = "#{project_key} 的#{secs.map { |s| " #{s} 段" }.join('、')}#{bound ? '、sources 段' : ''}"
+  else
+    source = '共用来源，不需要项目提供取值'
   end
   [pending.empty? ? "就绪（#{source}）" : "已登记，但有值未核实（#{source}）", pending.join('、'), false, nil]
+end
+
+# with 里的参数在计划里的写法
+def with_text(with)
+  with.is_a?(Hash) && !with.empty? ? "；参数：#{with.map { |k, v| "#{k}=#{v}" }.join('、')}" : ''
+end
+
+# 一步在计划里的执行方式
+def step_how(type, value, with)
+  params = with_text(with)
+  case type
+  when 'skill'
+    ["技能 #{value}", "由智能体调用该技能#{params}"]
+  when 'manual'
+    ['人工', "执行到这里停下：#{value}；等用户完成或确认后再继续"]
+  when 'flow'
+    ["子流程 #{value}", nil]
+  end
 end
 
 def cmd_plan
@@ -275,9 +390,9 @@ def cmd_plan
   env = i ? args[i + 1] : nil
   flow_key, project_key = args.reject.with_index { |a, idx| a == '--env' || (idx > 0 && args[idx - 1] == '--env') }
   abort '[env] 用法: env flow plan <流程> <项目> [环境]' unless flow_key && project_key
-  flow, err = read_hash(File.join(ROOT,'flows', "#{flow_key}.yaml"), "流程 #{flow_key}")
+  flow, err = read_hash(flow_path(flow_key), "流程 #{flow_key}")
   abort "[env] #{err}；env flow list 看已有流程" if err
-  pfile = File.join(ROOT,'projects', "#{project_key}.yaml")
+  pfile = File.join(ROOT, 'projects', "#{project_key}.yaml")
   abort "[env] 读不到项目 #{project_key}（#{pfile} 不存在；env list 看已有项目）" unless File.file?(pfile)
   proj = YAML.load_file(pfile) || {}
 
@@ -295,41 +410,56 @@ def cmd_plan
     no = "#{prefix}#{i + 1}." # 步骤号；汇总信息里不带末尾的点
     ns = no.chomp('.')
     pad = '  ' * (prefix.count('.') + 1)
-    tag, how = step_head(s)
-    optional = confirm?(s['optional'])
-    flag = confirm?(s['confirm']) ? '；有副作用，执行前先回显目标来源并等用户确认' : ''
-    if s.keys[1] == 'flow'
+    type = s.keys[1]
+    tag, how = step_how(type, s[type], s['with'])
+    do_note = s['do'] ? "；注意：#{s['do']}" : ''
+    if type == 'flow'
       sub = s['flow'].to_s
       abort "[env] 流程循环调用：#{(chain + [sub]).join(' → ')}；先运行 env check 看是哪两个流程互相调用" if chain.include?(sub)
-      puts "#{pad}#{no} #{s['name']}［#{tag}］按顺序执行子流程 #{sub} 的步骤#{flag}"
+      puts "#{pad}#{no} #{s['name']}［#{tag}］按顺序执行子流程 #{sub} 的步骤#{do_note}"
       render.call((YAML.load_file(flow_path(sub)) || {})['steps'] || [], no, chain + [sub])
       next
     end
-    if s.keys[1] == 'skill'
-      puts "#{pad}#{no} #{s['name']}［#{tag}］由智能体调用该技能，#{how}#{flag}#{optional ? '（可选步骤，本会话没有这个技能时跳过）' : ''}"
+    if %w[skill manual].include?(type)
+      flag = type == 'skill' && confirm?(s['confirm']) ? '；有副作用，执行前先回显目标来源并等用户确认' : ''
+      puts "#{pad}#{no} #{s['name']}［#{tag}］#{how}#{flag}#{do_note}"
       next
     end
-    if s.keys[1] == 'manual'
-      puts "#{pad}#{no} #{s['name']}［#{tag}］#{how}#{flag}"
-      next
-    end
-    status, missing, ask, why = step_status(s['uses'].to_s, project_key, proj)
+    skey, oname = s['uses'].to_s.split('.', 2)
+    status, missing, ask, why = step_status(skey, oname, project_key, proj)
+    op = operation_of(s['uses'].to_s)
+    op = op[1] if op
+    optional = op && (confirm?(op['optional']) || confirm?(s['optional']))
     if optional && (ask || !missing.empty?)
-      puts "#{pad}#{no} #{s['name']}［#{s['uses']}］#{status}（可选步骤，这次跳过，用到时再登记）"
+      puts "#{pad}#{no} #{s['name']}［#{skey}.#{oname}］#{status}（可选操作，这次跳过，用到时再登记）"
       skipped += 1
       next
     end
     ready = false if ask || !missing.empty?
-    flag = confirm?(s['confirm']) ? '；有副作用，执行前先回显目标来源并等用户确认' : ''
-    puts "#{pad}#{no} #{s['name']}［#{s['uses']}］#{status}#{flag}#{optional ? '（可选步骤，需要时才做）' : ''}"
+    if op
+      case op['invoke']
+      when 'command'
+        how = "执行：#{op['run']}"
+      when 'skill'
+        how = "调用技能 #{op['skill']}"
+      else
+        how = '由智能体用自己的工具完成'
+      end
+      how += with_text(s['with'])
+    else
+      how = ''
+    end
+    write = op && op['effect'] == 'write'
+    flag = (write || confirm?(s['confirm'])) ? '；有副作用，执行前先回显目标来源并等用户确认' : ''
+    puts "#{pad}#{no} #{s['name']}［#{skey}.#{oname}］#{status}；#{how}#{flag}#{optional ? '（可选操作，需要时才做）' : ''}#{do_note}"
     next if !ask && missing.empty?
     need = if !ask
             missing
           else
             case why
-            when 'no_project' then "#{status}：这个项目用哪个实例"
-            when 'no_provider' then "#{status}：这个平台由哪个项目提供"
-            else "需要 #{s['uses']} 这种能力，注册表里没有：你有没有类似的平台"
+            when 'no_project' then "#{status}：这个项目用哪个实例、提供哪些取值"
+            when 'no_provider' then "#{status}：这个来源由哪个项目提供"
+            else "需要 #{skey} 这种来源，注册表里没有：你有没有类似的"
             end
           end
     (ask ? questions : todos)[need] ||= []
@@ -340,14 +470,14 @@ def cmd_plan
   render.call(flow['steps'] || [], '', [flow_key])
   puts
   if ready
-    puts skipped.zero? ? '全部步骤就绪，可以执行。' : "必需的步骤都已就绪，可以执行（跳过了 #{skipped} 个还没登记的可选步骤）。"
+    puts skipped.zero? ? '全部步骤就绪，可以执行。' : "必需的步骤都已就绪，可以执行（跳过了 #{skipped} 个还没登记的可选操作）。"
   else
     todos.each { |missing, ns| puts "第 #{ns.join('、')} 步先核实 #{missing}，核实后回写注册表再继续。" }
     unless questions.empty?
       puts '需要向用户问清楚（一次问完）：'
       questions.each { |need, ns| puts "  - 第 #{ns.join('、')} 步（#{need}）？入口是什么？凭证从哪里取？" }
-      puts "问清后：平台没登记的，用 env platform init <key> --capability <能力> --purpose <用途> 登记；项目缺取值的，用 env init #{project_key} --with <段名> 补上段落；段落里写 platform: <key>，env check 通过后再继续。" if (ask_kinds & %w[no_platform no_provider]).any?
-      puts "问清后：用 env init #{project_key} --with <段名> 补上段落，写 platform: <key> 并填好这个项目的取值，env check 通过后再继续。" if ask_kinds.include?('no_project')
+      puts "问清后：来源没登记的，用 env source init <key> --purpose <用途> 登记；项目缺取值的，用 env init #{project_key} --with <段名> 补上段落，段落里写 platform: <来源 key>（内置命令读取的来源）或在 sources 段绑定，env check 通过后再继续。" if (ask_kinds & %w[no_source no_provider]).any?
+      puts "问清后：用 env init #{project_key} --with <段名> 补上段落，写 platform: <来源 key> 并填好这个项目的取值（或在项目文件的 sources 段绑定），env check 通过后再继续。" if ask_kinds.include?('no_project')
     end
     exit 1
   end
@@ -356,31 +486,35 @@ end
 case [KIND, mode]
 when ['check', nil]
   cmd_check
-when %w[platform list], %w[flow list]
-  dir = File.join(ROOT,KIND =='platform' ? 'platforms' : 'flows')
-  files = Dir[File.join(dir, '*.yaml')].sort
+when %w[source list], %w[flow list]
+  is_src = KIND == 'source'
+  files = Dir[File.join(ROOT, is_src ? 'sources' : 'flows', '*.yaml')].sort
   if files.empty?
-    puts "（还没有登记任何#{KIND =='platform' ? '平台能力' : '流程'}）"
+    puts "（还没有登记任何#{is_src ? '来源' : '流程'}）"
   else
     files.each do |f|
       d = YAML.load_file(f) || {}
-      puts KIND =='platform' ? [d['key'], d['capability'], d['purpose']].join("\t") : [d['key'], d['purpose']].join("\t")
+      if is_src
+        puts [d['key'], d['purpose'], "#{(d['operations'] || []).size} 个操作"].join("\t")
+      else
+        puts [d['key'], d['purpose']].join("\t")
+      end
     end
   end
-when %w[platform init]
+when %w[source init]
   key = ARGV[4].to_s
-  abort '[env] 用法: env platform init <key> --capability <能力> --purpose <用途>' unless key =~ KEY_RE
-  flags = parse_flags(ARGV[5..-1] || [], %w[capability purpose])
-  abort '[env] 要提供 --capability <能力> 和 --purpose <用途>' if flags.values_at('capability', 'purpose').any? { |v| v.to_s.strip.empty? }
-  write_from_skeleton(platform_path(key), key, 'key' => key, 'capability' => scalar(flags['capability'].strip), 'purpose' => scalar(flags['purpose'].strip))
+  abort '[env] 用法: env source init <key> --purpose <用途>' unless key =~ KEY_RE
+  flags = parse_flags(ARGV[5..-1] || [], %w[purpose])
+  abort '[env] 要提供 --purpose <用途>' if flags['purpose'].to_s.strip.empty?
+  write_from_skeleton(source_path(key), key, 'key' => key, 'purpose' => scalar(flags['purpose'].strip))
 when %w[flow init]
   key = ARGV[4].to_s
   abort '[env] 用法: env flow init <key> --purpose <用途>' unless key =~ KEY_RE
   flags = parse_flags(ARGV[5..-1] || [], %w[purpose])
   abort '[env] 要提供 --purpose <用途>' if flags['purpose'].to_s.strip.empty?
-  write_from_skeleton(File.join(ROOT,'flows', "#{key}.yaml"), key, 'key' => key, 'purpose' => scalar(flags['purpose'].strip))
+  write_from_skeleton(flow_path(key), key, 'key' => key, 'purpose' => scalar(flags['purpose'].strip))
 when %w[flow plan]
   cmd_plan
 else
-  abort "[env] 未知用法 #{KIND} #{mode}（check、platform list|init、flow list|init|plan）"
+  abort "[env] 未知用法 #{KIND} #{mode}（check、source list|init、flow list|init|plan）"
 end

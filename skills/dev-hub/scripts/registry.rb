@@ -24,23 +24,43 @@ ORDER = SCHEMA['top'].map { |h| h['key'] }
 SPEC = SCHEMA['top'].map { |h| [h['key'], h] }.to_h
 SKELETONS = SCHEMA['skeletons'] || {}
 STALE_DAYS = SCHEMA['stale_days']
-PLATFORM_FIXED = SCHEMA.dig('platform', 'fixed') || []
 ROOT = root
 NA = '不适用'
+REPO_ENTRY = SCHEMA['repo_entry']
+NAME_RE = /\A[a-z0-9][a-z0-9-]*\z/
 
-def platform_path(key)
-  File.join(ROOT, 'platforms', "#{key}.yaml")
+def source_path(key)
+  File.join(ROOT, 'sources', "#{key}.yaml")
 end
 
-# 段里的 platform 写成平台 key 时，换成平台文件里的事实；平台文件 project_fields 列出的键由项目提供，从段内挪到 platform 下
+def load_source(key)
+  File.file?(source_path(key)) ? (YAML.load_file(source_path(key)) || {}) : {}
+end
+
+# 来源里能给 CLI 用的取值：访问方式（入口、凭证取用方式）和各条事实的取值
+def source_values(key)
+  src = load_source(key)
+  acc = src['access'].is_a?(Hash) ? src['access'] : {}
+  flat = { 'entry' => acc['entry'], 'credentials' => acc['credentials'] }
+  (src['facts'] || {}).each { |name, fact| flat[name] = fact.is_a?(Hash) && fact.key?('value') ? fact['value'] : fact }
+  flat
+end
+
+# 段里的 platform 写成来源 key 时，换成来源里的取值；来源文件 project_fields 列出的键由项目提供，从段内挪到 platform 下
+def resolve_deploy!(section)
+  ref = section['platform']
+  return unless ref.is_a?(String) && !ref.include?('未核实')
+  own = (load_source(ref)['project_fields'] || []).select { |f| section.key?(f) }.to_h { |f| [f, section.delete(f)] }
+  section['platform'] = source_values(ref).merge(own)
+end
+
+# 顶层各段的 platform 和代码库清单里各个代码库自己的 deploy 都要解析
 def resolve_platforms!(doc)
   doc.each_value do |section|
-    next unless section.is_a?(Hash) && section['platform'].is_a?(String)
-    ref = section['platform']
-    next if ref.include?('未核实')
-    plat = YAML.load_file(platform_path(ref)) || {}
-    own = (plat['project_fields'] || []).select { |f| section.key?(f) }.to_h { |f| [f, section.delete(f)] }
-    section['platform'] = plat.reject { |k, _| PLATFORM_FIXED.include?(k) }.merge(own)
+    resolve_deploy!(section) if section.is_a?(Hash) && section.key?('platform')
+  end
+  (doc['repos'] || []).each do |entry|
+    resolve_deploy!(entry['deploy']) if entry.is_a?(Hash) && entry['deploy'].is_a?(Hash)
   end
 end
 
@@ -95,8 +115,8 @@ def check_project(path, name = File.basename(path, '.yaml'))
     need = [] if k == 'deploy' && section.key?('mode') # deploy 段用内置方式（file-sync / command）时不要求 platform
     need.each { |f| errs << "#{k} 段缺少必备字段 #{f}" unless section.key?(f) }
     ref = section['platform']
-    if ref.is_a?(String) && !ref.include?('未核实') && !File.file?(platform_path(ref))
-      errs << "#{k} 段引用的平台 #{ref} 没有登记（#{platform_path(ref)} 不存在）；用 'env platform init #{ref} ...' 登记"
+    if ref.is_a?(String) && !ref.include?('未核实') && !File.file?(source_path(ref))
+      errs << "#{k} 段引用的来源 #{ref} 没有登记（#{source_path(ref)} 不存在）；用 'env source init #{ref} --purpose <用途>' 登记"
     end
     verified = section['verified']
     date = verified.nil? ? nil : parse_date(verified)
@@ -119,6 +139,68 @@ def check_project(path, name = File.basename(path, '.yaml'))
     pending = unverified_paths(section.reject { |k, _| %w[verified verify].include?(k) }, k, [])
     infos << "未核实的值（CLI 会拒绝使用）：#{pending.join('、')}" unless pending.empty?
     infos << "#{k} 段还没有核实日期（verified 仍是「未核实」）" if section['verified'].to_s.start_with?('未核实')
+  end
+
+  # ---- 代码库清单、来源绑定、成员：出现规范里没有的键就不通过 ----
+  if doc.key?('repos')
+    names = []
+    undated = []
+    (doc['repos'].is_a?(Array) ? doc['repos'] : []).each_with_index do |e, i|
+      label = "repos 第 #{i + 1} 个代码库"
+      unless e.is_a?(Hash)
+        errs << "#{label} 必须是「键: 值」的形式"
+        next
+      end
+      unknown = e.keys - REPO_ENTRY
+      errs << "#{label} 有规范里没有的键：#{unknown.join('、')}（只能是 #{REPO_ENTRY.join(', ')}）" unless unknown.empty?
+      present = e.keys & REPO_ENTRY
+      errs << "#{label} 的键顺序应为 #{present.sort_by { |x| REPO_ENTRY.index(x) }.join(', ')}，现在是 #{present.join(', ')}" unless present == present.sort_by { |x| REPO_ENTRY.index(x) }
+      %w[name path remote verified verify].each { |f| errs << "#{label} 缺少必备字段 #{f}" unless e.key?(f) }
+      if e['name'].to_s =~ NAME_RE
+        names << e['name']
+      elsif e['name'].to_s !~ /未核实/
+        errs << "#{label} 的 name 只能用小写字母、数字、连字符，现在是 #{e['name']}"
+      end
+      errs << "#{label} 的 verify（核实命令）不能为空" if e.key?('verify') && e['verify'].to_s.strip.empty?
+      if e.key?('deploy') && !e['deploy'].is_a?(Hash)
+        errs << "#{label} 的 deploy 必须是「键: 值」的形式，写法与顶层 deploy 段相同"
+      end
+      pending = unverified_paths(e.reject { |k, _| %w[verified verify].include?(k) }, "repos[#{e['name']}]", [])
+      infos << "未核实的值（CLI 会拒绝使用）：#{pending.join('、')}" unless pending.empty?
+      undated << e['name'].to_s if e['verified'].to_s.start_with?('未核实')
+    end
+    dups = names.group_by(&:itself).select { |_n, xs| xs.size > 1 }.keys
+    errs << "repos 里有重名的代码库：#{dups.join('、')}" unless dups.empty?
+    infos << "repos 里的 #{undated.join('、')} 还没有核实日期（verified 仍是「未核实」）" unless undated.empty?
+  end
+  if doc.key?('sources') && !doc['sources'].nil?
+    unless doc['sources'].is_a?(Hash)
+      errs << 'sources 段必须写成「来源 key: {取值}」的形式'
+    else
+      doc['sources'].each do |skey, binding|
+        label = "sources 段的 #{skey}"
+        unless File.file?(source_path(skey.to_s))
+          errs << "#{label} 不是已登记的来源（#{source_path(skey)} 不存在）"
+          next
+        end
+        fields = load_source(skey.to_s)['project_fields'] || []
+        if binding.is_a?(Hash)
+          unknown = binding.keys - fields - %w[verified verify]
+          errs << "#{label} 有规范里没有的键：#{unknown.join('、')}（只能是 #{(fields + %w[verified verify]).join(', ')}）" unless unknown.empty?
+          %w[verified verify].each { |f| errs << "#{label} 缺少必备字段 #{f}" unless binding.key?(f) }
+          pending = unverified_paths(binding.reject { |k, _| %w[verified verify].include?(k) }, "sources.#{skey}", [])
+          infos << "未核实的值（CLI 会拒绝使用）：#{pending.join('、')}" unless pending.empty?
+        else
+          errs << "#{label} 必须是「键: 值」的形式"
+        end
+      end
+    end
+  end
+  if doc.key?('members')
+    (doc['members'].is_a?(Array) ? doc['members'] : []).each_with_index do |m, i|
+      next if m.is_a?(Hash) && m.keys == %w[part name zentao]
+      errs << "members 第 #{i + 1} 条的键应依次为 part、name、zentao，现在是 #{m.is_a?(Hash) ? m.keys.join(', ') : '不是「键: 值」的形式'}"
+    end
   end
 
   missing = ORDER.select { |k| SPEC[k]['fact'] && !doc.key?(k) }

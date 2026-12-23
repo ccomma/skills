@@ -1,24 +1,27 @@
-# 项目文件格式规范（唯一来源）
-# env init 按这里的顺序和骨架生成 projects/<项目>.yaml；env check 和 CLI 每次读取项目文件时都按这里校验。
-# 要改格式，只改这个文件，不要在项目文件里另起写法。
+# 注册表格式规范（唯一来源）
+# 项目文件（projects/）、来源文件（sources/）、流程文件（flows/）的格式只在这里定义。
+# env init / env source init / env flow init 按这里的顺序和骨架生成文件；env check 和 CLI 每次读取文件时都按这里校验。
+# 要改格式，只改这个文件，不要在注册表文件里另起写法。
 #
-# 规则：
-# 1. 顶层键只能用 top 里列出的，顺序与 top 一致。
-# 2. required 为 true 的顶层键必须有。
-# 3. fact 为 true 的段是「环境事实段」：段内直接写 verified（核实日期，以 YYYY-MM-DD 开头）和 verify（可执行的核实命令）。
-#    确定项目没有这种能力时，整段写「不适用」并在注释里写原因，例如：logs: 不适用 # 纯前端，没有服务端日志
-# 4. 段内必备字段就是 skeletons 里对应骨架的键（verified、verify 除外）。拿不准的值写「未核实」，原因写在 # 注释里。
-# 5. credentials 段只写取用方式；出现疑似明文密钥的值判为不合规。唯一的例外是 dev 环境的测试账号：写在 credentials.dev_test 下，允许明文（用户同意后才能这样登记）。
-# 6. 注释随意写，校验不看注释。
-# 7. 多个项目共用的平台（日志、配置中心、数据库等）登记在 platforms/，项目文件只写 platform: <key> 和项目自己的取值；不要在每个项目里重复写平台入口。
+# 通用规则：
+# 1. 出现本文件没有定义的键，校验不通过。适用范围：来源文件、流程文件，以及项目文件的 repos / members / sources 三段。
+#    项目文件的环境段（services、local、entry、deploy、health、logs、config、db、api、credentials、docs）原样保留，
+#    仍只检查必备字段，段内其他键不逐个限制。
+# 2. verified 是核实日期（以 YYYY-MM-DD 开头），verify 是可执行的核实命令。拿不准的值写「未核实」，原因写在 # 注释里；CLI 会拒绝使用未核实的值。
+# 3. 凭证只写取用方式（密钥文件名、钥匙串条目名、命令、用户名）；密码、私钥、token 不写。唯一的例外是 dev 环境的测试账号：
+#    写在项目文件 credentials.dev_test 下，允许明文（用户同意后才能这样登记）。
+# 4. 注释随意写，校验不看注释。
 
 version: 1
 stale_days: 30 # verified 距今超过这么多天，CLI 读取时会提醒重新核实
 
+# ======== 项目文件 projects/<项目>.yaml ========
 top:
   - { key: key,         required: true } # 项目标识；与文件名、index.yaml 里的键一致
   - { key: purpose,     required: true } # 一句话用途
-  - { key: repo,        required: true } # 本地仓库路径；env which 按它匹配目录
+  - { key: repo,        required: true } # 主代码库的本地路径；env which 按它匹配目录，部署、跑测试默认用它
+  - { key: repos }                        # 代码库清单（不是环境事实）：一个项目可以有多个代码库
+  - { key: sources }                       # 来源绑定（不是内置命令读取的那些来源）：绑定了哪些来源、每个来源需要本项目提供的取值
   - { key: usage }                        # 这个项目对 index.yaml 里 policy 的放宽或补充（约定，不是环境事实）
   - { key: services,    fact: true }      # 多服务、多仓库项目的仓库布局
   - { key: local,       fact: true }      # 本地启动方式
@@ -35,6 +38,15 @@ top:
 
 # env init <项目> --with <段名> 时，按这里的原文插入；段名只能取这里的键
 skeletons:
+  repos: |
+    repos: # 代码库清单：每个代码库依次写 name（代码库名）、path（本地路径）、remote（对应的 GitLab 仓库地址）、verified、verify；这个代码库有自己的一套部署取值时，在 verified 之前加 deploy（写法与顶层 deploy 段相同）
+      - name: 未核实
+        path: 未核实
+        remote: 未核实
+        verified: 未核实
+        verify: 未核实
+  sources: |
+    sources: {} # 来源绑定：来源 key → 本项目提供给它的取值（键名只能取该来源文件 project_fields 列出的），每条绑定写 verified 和 verify。内置命令读取的来源仍在对应的环境段里写 platform: <来源 key>
   usage: |
     usage: # 这个项目对 index.yaml 里 policy 的放宽或补充
       rule: 未核实
@@ -57,7 +69,7 @@ skeletons:
       verified: 未核实
       verify: 未核实
   deploy: |
-    deploy: # 发布方式。用公共发布平台时写 platform: <平台 key>（文件在 platforms/<key>.yaml，env platform list 可查），项目自己的取值写在段内；项目专用的写 mode: command 并附 plan_cmd / run_cmd；本地文件同步到服务器写 mode: file-sync
+    deploy: # 发布方式。用公共发布系统时写 platform: <来源 key>（文件在 sources/<key>.yaml，env source list 可查），项目自己的取值写在段内；项目专用的写 mode: command 并附 plan_cmd / run_cmd；本地文件同步到服务器写 mode: file-sync
       platform: 未核实
       verified: 未核实
       verify: 未核实
@@ -67,16 +79,16 @@ skeletons:
       verified: 未核实
       verify: 未核实
   logs: |
-    logs: # 日志。platform 写平台能力清单里的 key（env platform list 可查，文件在 platforms/<key>.yaml）；这个项目自己的取值写在段内，有哪些键由平台文件的 project_fields 规定
+    logs: # 日志。platform 写来源的 key（env source list 可查，文件在 sources/<key>.yaml）；这个项目自己的取值写在段内，有哪些键由来源文件的 project_fields 规定
       platform: 未核实
       verified: 未核实
       verify: 未核实
   config: |
-    config: # 配置中心：入口与只读查询命令（read_only）。用的是公共平台时，在本段写 platform: <平台 key>，项目自己的取值写在段内
+    config: # 配置中心：入口与只读查询命令（read_only）。用的是公共来源时，在本段写 platform: <来源 key>，项目自己的取值写在段内
       verified: 未核实
       verify: 未核实
   db: |
-    db: # 数据库入口：platform 写平台能力清单里的 key；地址来源和取用方式在平台文件里，不写密码
+    db: # 数据库入口：platform 写来源的 key；地址来源和取用方式在来源文件里，不写密码
       platform: 未核实
       database: 未核实
       envs: # 各环境的地址、账号和密码取用命令写在 envs.<环境> 下（host / port / account / password_cmd），用的时候带 --env <环境>
@@ -97,7 +109,7 @@ skeletons:
       verified: 未核实
       verify: 未核实
   members: |
-    members: # 项目各部分的负责人（不是环境事实）：每条写 part（负责的部分，例如 前端 / 后端 / 测试）、name（姓名）、zentao（禅道里的账号名，转派 Bug 时用）
+    members: # 项目各部分的负责人（不是环境事实）：每条依次写 part（负责的部分，例如 前端 / 后端 / 测试）、name（姓名）、zentao（禅道里的账号名，转派 Bug 时用）
       - part: 未核实
         name: 未核实
         zentao: 未核实
@@ -106,50 +118,81 @@ skeletons:
       - name: 未核实
         where: 未核实
 
-# ---- 平台能力清单 platforms/<key>.yaml（基础平台能力信息：一个平台一个文件，与项目无关）----
-# 项目文件的事实段里写 platform: <key> 引用它；CLI 读取时把平台文件里的事实和项目自己的取值（project_fields 列出的键）合并到该段的 platform 下。
-platform:
-  fixed: [key, capability, purpose, provider, project_fields, verified, verify] # 固定键按这个顺序排在文件开头，其余键都是平台事实（入口、鉴权、适配器等），键名自定
+# repos 每个代码库条目的键；deploy 只在带 --repo 参数部署这个代码库时用到
+repo_entry: [name, path, remote, deploy, verified, verify]
+
+# ======== 来源文件 sources/<key>.yaml ========
+# 来源是项目之外的一切：日志、配置中心、数据库、发布系统、禅道、GitLab、本地代码……一个来源一个文件，与项目无关。
+# 项目绑定来源有两种写法：内置命令读取的来源，在对应的环境段里写 platform: <key> 和项目自己的取值（键名取自 project_fields）；
+# 其余来源写在项目文件的 sources 段。CLI 读取项目文件时，把来源文件的 access、facts 的取值和项目自己的取值合并到该段的 platform 下。
+source:
+  # 键全部固定，按这个顺序排列；provider 和 project_fields 没有时不写
+  fixed: [key, purpose, provider, project_fields, access, operations, facts, verified, verify]
+  access_keys: [entry, credentials]
+  operation_keys: [name, desc, effect, invoke, run, skill, params, optional]
   rules:
-    - key 与文件名一致；capability 是能力类别（日志、配置中心、数据库、发布、造数等，自由填写）
-    - provider 只在「这个平台由某个已登记项目自己提供」时写（例如造数工厂由 test-center 提供），值是该项目的 key
+    - key 与文件名一致；purpose 说明这个来源是做什么用的
+    - provider 只在「这个来源由某个已登记项目自己提供」时写（例如造数工厂由 test-center 提供），值是该项目的 key
     - project_fields 列出由项目提供的键（例如流过滤、命名空间、库名）；不能包含 verified、verify、platform
-    - 平台事实里拿不准的值写「未核实」
+    - "access 是访问方式：entry 是入口（一个地址，或按环境写 dev: / test:），credentials 是凭证取用方式（免鉴权时写明）"
+    - operations 是操作清单，每个操作依次写 name、desc、effect、invoke、params、optional；invoke 是 command 时还要写 run，是 skill 时还要写 skill
+    - effect 写 read（只读）或 write（会改动数据）；流程引用 write 的操作时自动要求等用户确认，只能加严，不能放宽
+    - invoke 写 agent（由智能体用自己的工具完成）、skill（调用 skill 指定的技能）或 command（执行 run 这条命令，参数用 <参数名> 占位）
+    - params 列出需要传入的参数名；run 里出现的 <参数名> 都要在 params 里
+    - "facts 是来源特有的事实：名称 → { desc: 用途说明, value: 取值, verify: 核实方式 }；没有时写 {}"
   skeleton: |
     key: {{key}}
-    capability: {{capability}}
     purpose: {{purpose}}
-    # 以下写平台事实：入口（按环境）、鉴权方式、给 CLI 的适配器等，键名自定；凭证只写取用方式
+    access: # 访问方式：entry 是入口（一个地址，或按环境写 dev: / test:），credentials 是凭证取用方式
+      entry: 未核实
+      credentials: 未核实
+    operations: # 操作清单，写法见 schema.yaml 的 source.rules
+      - name: 未核实
+        desc: 未核实
+        effect: read
+        invoke: agent
+        params: []
+        optional: yes
+    facts: {} # 来源特有的事实：名称 → { desc: 用途说明, value: 取值, verify: 核实方式 }
     verified: 未核实
     verify: 未核实
 
-# ---- 流程配方 flows/<key>.yaml（把平台、技能和人工操作串起来的可复用流程）----
+# ======== 流程文件 flows/<key>.yaml ========
 flow:
-  # 每一步的第二个键决定这一步的类型（三选一），其余键依次为 name、do、confirm，可在末尾加 optional
+  # 每一步的第二个键决定这一步的类型（四选一），其余键依次为 with、do、confirm、optional（都是可选，没有时不写）
   step_types:
-    uses: 平台步骤    # 值是平台 key（platforms/<key>.yaml）；项目没登记这种能力时，标了 optional 的步骤会被计划命令跳过
-    skill: 技能步骤   # 值写 name（技能名）和可选的 with（传给技能的参数）；由智能体调用该技能执行，本会话没有这个技能时，标了 optional 的步骤跳过
-    manual: 人工步骤  # 值写给用户的说明；流程走到这里停下，等用户完成或确认后再继续；人工步骤不能加 optional
+    uses: 来源操作  # 值写 <来源 key>.<操作名>（sources/<key>.yaml 的 operations 里的一项）；是否要确认由操作的 effect 决定
+    skill: 技能     # 值是技能名；confirm 必写：yes 表示有副作用，执行前先回显目标来源并等用户确认
+    manual: 人工    # 值写给用户的说明；流程走到这里停下，等用户完成或确认后再继续
     flow: 子流程    # 值是另一个流程的 key（flows/<key>.yaml）；计划命令把它的步骤原样展开在这一步下面；不能调用自己，流程之间循环调用会在 env check 时报错
+  rules:
+    - 顺序固定为 name、类型键、with、do、confirm、optional；后面四个没有时不写
+    - "with 是传给操作或技能的参数（参数: 值）；来源操作的参数名只能取该操作 params 里列出的"
+    - do 是补充说明（注意什么、参数从哪里来），不重复写命令：命令在来源文件的操作里
+    - uses 步骤的 confirm 只能写 yes，表示在操作自带的确认规则上加严；写 no 或省略时按操作的 effect 执行
+    - "uses 步骤可以加 optional: yes，表示这个操作在本流程里需要时才做；操作自己标了 optional: yes、或步骤加了 optional: yes 时，项目没有绑定这个来源的步骤会被计划命令跳过"
+    - skill 步骤在本会话没有这个技能时跳过
   skeleton: |
     key: {{key}}
     purpose: {{purpose}}
-    steps: # 每一步依次写 name（做什么）、类型键（uses / skill / manual 三选一，见 schema.yaml 的 flow.step_types）、do（怎么做）、confirm
+    steps: # 每一步依次写 name（做什么）、类型键（uses / skill / manual / flow 四选一，见 schema.yaml 的 flow.step_types），再按需加 with、do、confirm、optional
       - name: 未核实
         uses: 未核实
-        do: 未核实
-        confirm: 未核实 # yes：有副作用，执行前先回显目标来源并等用户确认；no：只读，或属于 policy.auto 和项目 usage 允许直接做的动作
-      # 技能步骤的写法：
+      # 引用来源的操作的写法：
+      # - name: 看错误日志
+      #   uses: <来源 key>.<操作名>
+      #   with: { 查询条件: 'level:error' }
+      #   do: 从报错里记下订单号和 traceId，后面的步骤用
+      # 调用技能的写法：
       # - name: 跑单元测试
-      #   skill:
-      #     name: <技能名>
-      #     with: { 目录: <值> } # 没有参数时不写 with
-      #   do: 未核实
+      #   skill: <技能名>
+      #   with: { 范围: 全部单元测试 }
       #   confirm: no
       # 人工步骤的写法：
-      # - name: 等用户在页面上确认
+      # - name: 等用户确认
       #   manual: 请在页面上确认功能正常，回复后继续
-      #   do: 把上一步的结果回显给用户，等用户回复
-      #   confirm: no
+      # 子流程的写法：
+      # - name: 重新跑单元测试确认
+      #   flow: unit-test
     verified: 未核实
     verify: 未核实

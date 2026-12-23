@@ -1,7 +1,7 @@
 #!/bin/bash
 # 环境注册表 CLI（本地、跨项目、通用）
-# 目标一律从 ~/.agents/env 注册表读取；本文件不写死任何主机、路径、账号、项目名，也不写死平台：
-# 日志平台、发布系统、配置中心、数据库都登记在注册表的平台清单（platforms/）里，由项目文件引用；新平台只改注册表，不改本文件。
+# 目标一律从 ~/.agents/env 注册表读取；本文件不写死任何主机、路径、账号、项目名，也不写死来源：
+# 日志、发布系统、配置中心、数据库等都登记在注册表的来源清单（sources/）里，由项目文件引用；新来源只改注册表，不改本文件。
 # 部署默认只回显计划，加 --confirm 才执行；是否执行仍按 index.yaml 的 policy 由人确认。
 set -euo pipefail
 
@@ -13,7 +13,7 @@ SCHEMA="$SELF_DIR/../schema.yaml" # 项目文件格式规范：env init 按它�
 # 注册表根目录还没有 index.yaml（例如新电脑第一次使用）时新建一个空的；已有的文件一律不碰
 ensure_registry() {
   [ -f "$REG_ROOT/index.yaml" ] && return 0
-  mkdir -p "$REG_ROOT/projects" "$REG_ROOT/platforms" "$REG_ROOT/flows"
+  mkdir -p "$REG_ROOT/projects" "$REG_ROOT/sources" "$REG_ROOT/flows"
   cat >"$REG_ROOT/index.yaml" <<'EOF'
 # 环境注册表（本地、跨项目、通用）
 #
@@ -24,12 +24,12 @@ ensure_registry() {
 # 4. 有副作用的动作（提交、推送、部署、写库）执行前先回显"目标来自哪个文件哪一条"，并按 policy 等确认。
 # 5. 注册表里存可执行命令而不是描述；脚本只从注册表读目标，脚本里不写死主机、路径、账号、项目名。
 # 6. 项目文件由 env init 生成骨架，格式以技能目录下的 schema.yaml 为准，改完用 env check 校验。
-# 7. 平台能力清单在 platforms/（一个平台一个文件），项目文件只写 platform: <key> 引用它；流程配方在 flows/，每一步用到的能力写成 uses: <平台 key>。
+# 7. 来源清单在 sources/（一个来源一个文件），项目文件用 platform: <key>（环境段内）或 sources 段绑定它；流程在 flows/，每一步用到的操作写成 uses: <来源 key>.<操作名>。
 
 version: 1
 
-# CLI 在技能目录里：~/.agents/skills/dev-hub/scripts/env（which | list | init | check | show | logs | health | deploy | open | platform | flow | db）
-# CLI 不认识任何具体平台：平台事实登记在 platforms/，项目文件用 platform: <key> 引用；
+# CLI 在技能目录里：~/.agents/skills/dev-hub/scripts/env（which | list | init | check | show | logs | health | deploy | open | source | flow | db）
+# CLI 不认识任何具体来源：来源事实登记在 sources/，项目文件用 platform: <key> 引用；
 # 项目自己专用的方式写在项目文件里（日志 kind: command；部署 mode: file-sync / command）。
 
 policy:
@@ -59,21 +59,21 @@ usage() {
   env list                                    列出注册表里的项目
   env init <project> [--repo 目录] [--purpose 用途] [--with logs,db]
                                               新建项目文件并登记到 index.yaml；--with 追加指定段的骨架，已有的段不动
-  env check [project]                         按 schema.yaml 校验项目文件；不写项目则连同 index.yaml 一起校验全部
+  env check [project]                         按 schema.yaml 校验项目文件；不写项目则连同 index.yaml、来源、流程一起校验全部
   env show <project> [点号路径]               打印项目注册表原文，或某一条的值
   env logs <project> [--env test] [--minutes 30] [--limit 200] [--pretty] [--all-services] '<查询条件>'
                                               日志平台按注册表 logs.platform.kind 选择；--all-services 不按服务过滤
   env logs <project> --self                   执行注册表登记的项目自身日志命令
   env health <project>                        依次执行注册表登记的健康检查
-  env deploy <project> [--env dev] [--confirm]
+  env deploy <project> [--env dev] [--repo <代码库名>] [--confirm]
                                               回显部署计划；--confirm 才真正执行；部署方式取注册表 deploy.platform 或 deploy.mode
+                                              项目有多个代码库、要部署的不是主代码库时，用 --repo 指定代码库清单（repos）里的名称
   env open <project> [--launch]               打印入口与登录方式；--launch 用系统浏览器打开
-  env platform list                           列出平台能力清单（platforms/<key>.yaml）
-  env platform init <key> --capability <能力> --purpose <用途>
-                                              按骨架新建一个平台文件
+  env source list                             列出来源清单（sources/<key>.yaml）
+  env source init <key> --purpose <用途>       按骨架新建一个来源文件
   env flow list                               列出流程配方（flows/<key>.yaml）
   env flow init <key> --purpose <用途>        按骨架新建一个流程文件
-  env flow plan <flow> <project> [--env dev]  逐步检查流程在这个项目上能不能做，列出缺的能力和要向用户问的问题；技能步骤和人工步骤照常列出
+  env flow plan <flow> <project> [--env dev]  逐步检查流程在这个项目上能不能做，列出没绑定的来源、没核实的值和要向用户问的问题；列出每一步执行什么
   env db <project> '<只读 SQL>'             用项目 db 段登记的地址、账号和密码取用命令查库（只读）
   env db <project> --confirm '<SQL>'        写库：调用前必须已向用户回显目标和 SQL 并得到确认
 EOF
@@ -91,7 +91,7 @@ reg_json() {
   ruby "$SELF_DIR/registry.rb" "$REG_ROOT" "$SCHEMA" json "$f"
 }
 
-jget() { printf '%s' "$1" | jq -er "$2" 2>/dev/null; }
+jget() { printf '%s' "$1" | jq -er "${@:2}" 2>/dev/null; }
 
 # 取必须已核实的值：缺失或含"未核实"就拒绝，不猜
 need() {
@@ -190,11 +190,11 @@ cmd_list() {
     "$REG_ROOT/index.yaml"
 }
 
-# 按目录找所属项目：从该目录向上逐级匹配各项目登记的 repo（两边都按真实路径比较）
+# 按目录找所属项目：从该目录向上逐级匹配各项目登记的 repo 和代码库清单里的路径（两边都按真实路径比较）
 cmd_which() {
   local dir="${1:-$PWD}" rows key repo
   dir="$(cd "$dir" 2>/dev/null && pwd -P)" || die "目录不存在: ${1:-$PWD}"
-  rows="$(ruby -ryaml -e 'd = YAML.load_file(ARGV[0]) || {}; base = File.dirname(ARGV[0]); (d["projects"] || {}).each { |k, v| y = begin; YAML.load_file(File.join(base, v["file"].to_s)) || {}; rescue => e; warn "[env] 项目 #{k} 的文件无法解析，已跳过：#{e.message.lines.first.to_s.strip}"; {}; end; puts [k, y["repo"]].compact.join("\t") }' "$REG_ROOT/index.yaml")"
+  rows="$(ruby -ryaml -e 'd = YAML.load_file(ARGV[0]) || {}; base = File.dirname(ARGV[0]); (d["projects"] || {}).each { |k, v| y = begin; YAML.load_file(File.join(base, v["file"].to_s)) || {}; rescue => e; warn "[env] 项目 #{k} 的文件无法解析，已跳过：#{e.message.lines.first.to_s.strip}"; {}; end; ([y["repo"]] + ((y["repos"] || []).map { |e| e["path"] })).compact.each { |path| puts [k, path].join("\t") } }' "$REG_ROOT/index.yaml")"
   while :; do
     while IFS=$'\t' read -r key repo; do
       [ -n "$key" ] || continue
@@ -304,8 +304,10 @@ cmd_logs() {
 logs_victorialogs() {
   local p="$1" json="$2" env_name="$3" minutes="$4" limit="$5" pretty="$6" q="$7" all_svc="${8:-0}"
   local api stream svc query start end url tmp code
-  api="$(need "$json" ".logs.platform.hosts[\"$env_name\"]" "$p 的 $env_name 日志 API")"
-  need "$json" '.logs.platform.auth' "$p 的日志鉴权方式" >/dev/null
+  api="$(jget "$json" --arg e "$env_name" '.logs.platform.entry | if type == "object" then .[$e] else . end' || true)"
+  [ -n "$api" ] || die "注册表缺 $p 的 $env_name 日志 API（.logs.platform.entry）"
+  case "$api" in *未核实*) die "$p 的日志 API 未核实（.logs.platform.entry）：先核实并回写注册表，不要猜" ;; esac
+  need "$json" '.logs.platform.credentials' "$p 的日志凭证取用方式" >/dev/null
   stream="$(jget "$json" '.logs.platform.stream // empty' || true)"
   case "$q" in
     "*") query="${stream:-$q}" ;;
@@ -489,7 +491,7 @@ EOF
 
 # 取值对象（JSON）里的字段摊平成 name=value 供模板引用（标量原值；数组、哈希给紧凑 JSON）；
 # envs.<环境> 下的字段逐层覆盖同名字段，数组整体替换。结果放在数组 CONF。
-# 取值对象：引用发布平台时是解析后的 deploy.platform（平台事实 + 项目自己的取值）；mode: command 时是 deploy 段本身。
+# 取值对象：引用发布来源时是解析后的 deploy.platform（来源事实 + 项目自己的取值）；mode: command 时是 deploy 段本身。
 deploy_conf() {
   local out kv
   CONF=()
@@ -514,7 +516,7 @@ deploy_conf() {
 }
 
 # 模板化部署。tpl（JSON）是模板对象：prelude_cmd / plan_cmd / run_cmd 和 requires_env / requires_push，
-# 来自发布平台的平台文件（项目 deploy 段用 platform: <key> 引用，CLI 已合并到 deploy.platform），
+# 来自发布来源的来源文件（项目 deploy 段或代码库清单里某个代码库的 deploy 用 platform: <key> 引用，CLI 已合并到 deploy.platform），
 # 或 deploy 段自己写的 plan_cmd / run_cmd（mode: command）。conf（JSON）是取值对象。
 # 先执行只读的 plan_cmd 回显，--confirm 才执行 run_cmd。
 deploy_template() {
@@ -556,27 +558,36 @@ cmd_deploy() {
   local p="${1:-}"
   [ -n "$p" ] || { usage; exit 1; }
   shift
-  local confirm=0 env_name=""
+  local confirm=0 env_name="" repo_name=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --confirm) confirm=1; shift ;;
       --env) env_name="${2:-}"; shift 2 ;;
+      --repo) repo_name="${2:-}"; shift 2 ;;
       *) die "未知参数 $1" ;;
     esac
   done
   local json f mode tpl conf
   f="$(reg_file "$p")" || exit 1
   json="$(reg_json "$p")"
+  if [ -n "$repo_name" ]; then
+    # 部署代码库清单里另一个代码库：用它自己登记的部署取值（repos[].deploy）和本地路径
+    jget "$json" --arg r "$repo_name" '.repos[]? | select(.name == $r) | .deploy | select(type == "object")' >/dev/null ||
+      die "$p 的代码库清单里没有 ${repo_name}，或它没有登记 deploy（env show $p repos 看已登记的代码库）"
+    json="$(printf '%s' "$json" | jq -c --arg r "$repo_name" '.repos[] | select(.name == $r) as $e | .deploy = $e.deploy | .repo = $e.path')"
+    echo "目标来源: $f → repos[${repo_name}].deploy"
+  else
+    echo "目标来源: $f → deploy.*"
+  fi
   [ "$(jget "$json" '.deploy | type' 2>/dev/null || true)" = object ] || die "$p 没有登记部署方式：运行 env init $p --with deploy 补上 deploy 段"
-  echo "目标来源: $f → deploy.*"
   mode="$(jget "$json" '.deploy.mode // empty' 2>/dev/null || true)"
   if [ -z "$mode" ]; then
-    # 引用发布平台：模板和平台事实来自 platforms/<key>.yaml，取值是合并后的 deploy.platform
-    mode="$(ruby -ryaml -e 'd = (YAML.load_file(ARGV[0]) || {})["deploy"]; print d.is_a?(Hash) ? d["platform"].to_s : ""' "$f")"
-    [ -n "$mode" ] && [ "$mode" != 未核实 ] || die "$p 没有登记部署方式：deploy 段写 platform: <平台 key>（env platform list 查已登记的发布平台），或 mode: file-sync / command"
+    # 引用发布来源：模板和来源事实来自 sources/<key>.yaml，取值是合并后的 deploy.platform
+    mode="$(ruby -ryaml -e 'd = (YAML.load_file(ARGV[0]) || {}); sec = ARGV[1].empty? ? d["deploy"] : ((d["repos"] || []).find { |e| e["name"] == ARGV[1] } || {})["deploy"]; print sec.is_a?(Hash) ? sec["platform"].to_s : ""' "$f" "$repo_name")"
+    [ -n "$mode" ] && [ "$mode" != 未核实 ] || die "$p 没有登记部署方式：deploy 段写 platform: <来源 key>（env source list 查已登记的发布来源），或 mode: file-sync / command"
     tpl="$(jget "$json" '.deploy.platform' || true)"
     conf="$tpl"
-    echo "部署方式: 发布平台 ${mode}（$REG_ROOT/platforms/${mode}.yaml）"
+    echo "部署方式: 发布来源 ${mode}（$REG_ROOT/sources/${mode}.yaml）"
   else
     echo "部署方式: $mode"
     tpl="$(jget "$json" '{plan_cmd: .deploy.plan_cmd, run_cmd: .deploy.run_cmd}' || true)"
@@ -606,7 +617,7 @@ main() {
     health) cmd_health "$@" ;;
     deploy) cmd_deploy "$@" ;;
     open) cmd_open "$@" ;;
-    platform) ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" platform "$@" ;;
+    source) ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" source "$@" ;;
     flow) ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" flow "$@" ;;
     db) cmd_db "$@" ;;
     "" | -h | --help | help) usage ;;
