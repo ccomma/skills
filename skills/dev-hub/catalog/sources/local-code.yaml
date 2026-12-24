@@ -23,10 +23,16 @@ operations:
     params: [项目]
     optional: no
   - name: modify
-    desc: 在本地工作区修改代码（改文件、新增文件）；只改不提交，提交用 git-commit 技能，推送用 gitlab.push
+    desc: 在本地工作区修改代码（改文件、新增文件）；只改不提交，提交用 local-code.commit，推送用 gitlab.push
     effect: write
     invoke: agent
     params: [项目, 要改的内容]
+    optional: no
+  - name: commit
+    desc: "直接使用 Git 命令提交本次任务的改动，不依赖提交类 skill。先核对仓库、分支、git status 和实际待提交 diff；有代码或测试改动时只在 code-self-review 已完成且证据对应当前 diff 时提交，跨会话缺少证据则补审本次任务改动，无法区分归属时停下；纯文档改动可直接提交。只暂存明确属于本次任务的文件，不带入基线已有改动，不提交凭证、不跳过 hooks、不擅自修改 Git 配置；提交后核对提交号与文件范围，不自动推送。"
+    effect: write
+    invoke: agent
+    params: [项目, 代码库, 提交说明]
     optional: no
   - name: owner-of
     desc: 按根因文件判断责任人：用 env show <项目> members 取每个成员的负责路径（paths）和禅道账号（zentao），把根因文件路径按「代码库名:glob」与 paths 匹配，再和当前禅道账号比对，判断是本人负责还是别人负责

@@ -45,12 +45,11 @@ steps: # 每一步依次写 name、类型键、可选的 with 和 do；禅道的
     do: "只在用户决定拒绝时做这一步，做完这个 Bug 就结束。拒绝属于 index.yaml 的 policy.pause：AI 认为不需要解决的 Bug 不拒绝，这个 Bug 停下，把理由写进汇报，等用户决定。解决结果按用户的意思选：willnotfix（不予解决）或 bydesign（设计如此），并退回给 Bug 的创建人。先回显 Bug ID、要写入的字段和新值，等用户确认后再执行，写入后按 Bug ID 再查一次核对"
   - name: 提交前自审这次的改动
     skill: code-self-review
-    do: 回读本次改动的全部文件，按 code-self-review 的检查项自审；发现问题先修再继续
+    do: "本次任务含代码或测试变更时按 code-self-review 回读全部改动，记录对应 diff 的范围、结论和验证结果；发现问题先修、重跑相关测试并补审，纯文档改动可跳过。测试通过不能替代自审"
     confirm: no
   - name: 提交改动
-    skill: git-commit
-    do: "先回显仓库、分支和改动的文件（目标来自项目文件的 repo 和 repos），然后提交；只提交本次修复涉及和自审改动的文件，基线里原有的未提交改动不要带入，无法区分时停下；提交信息里带上禅道 Bug 号"
-    confirm: no
+    uses: local-code.commit
+    do: "先回显仓库、分支和改动的文件（目标来自项目文件的 repo 和 repos），核对自审证据与实际待提交 diff 一致（纯文档除外），缺证据先补审；然后直接使用 Git 命令，只提交本次修复涉及和自审改动的文件，基线里原有的未提交改动不要带入，无法区分时停下；提交信息里带上禅道 Bug 号，提交后核对提交号和文件范围"
   - name: 把提交推送到 GitLab
     uses: gitlab.push
     do: "推送前回显远端地址和分支，然后推送；推送失败属于运行失败，这个 Bug 停下，把失败原因写进汇报"
