@@ -38,7 +38,7 @@ top:
   - { key: db,          fact: true }      # 数据库入口
   - { key: api,         fact: true }      # 项目自己提供的接口或造数入口
   - { key: credentials, fact: true }      # 凭证取用方式
-  - { key: members }                       # 项目各部分的负责人（不是环境事实）：前端、后端等各是谁、禅道账号名
+  - { key: members }                       # 项目各部分的负责人（不是环境事实）：前端、后端等各是谁、禅道账号名、负责哪些代码路径
   - { key: docs }                         # 文档依据（不是环境事实）
 
 # env init <项目> --with <段名> 时，按这里的原文插入；段名只能取这里的键
@@ -118,10 +118,11 @@ skeletons:
       verified: 未核实
       verify: 未核实
   members: |
-    members: # 项目各部分的负责人（不是环境事实）：每条依次写 part（负责的部分，例如 前端 / 后端 / 测试）、name（姓名）、zentao（禅道里的账号名，转派 Bug 时用）
+    members: # 项目各部分的负责人（不是环境事实）：每条依次写 part（负责的部分，例如 前端 / 后端 / 测试）、name（姓名）、zentao（禅道里的账号名，转派 Bug 时用）；可选写 paths（负责的代码路径列表，每条是「代码库名:glob」，例如 yijiaofei:**/property/**，按根因文件判断责任人时用）
       - part: 未核实
         name: 未核实
         zentao: 未核实
+        paths: []
   docs: |
     docs: # 文档依据（不是环境事实）：每条写 name 和 where（本地绝对路径或链接），kind 写 需求 / 排期 / 接口 / 用例 等
       - name: 未核实
@@ -205,5 +206,58 @@ flow:
       # 子流程的写法：
       # - name: 重新跑单元测试确认
       #   flow: unit-test
+    verified: 未核实
+    verify: 未核实
+
+# ======== 能力文件（技能内置 catalog/capabilities/<key>.yaml） ========
+# 能力由技能目录提供安装配方，由 agent 在当前会话按步骤执行；dev-hub 自身不实现能力。
+capability:
+  fixed: [key, purpose, provides, detect, steps, verify, source_template]
+  step_keys: [name, invoke, run, skill, do, optional]
+  rules:
+    - key 与文件名一致；purpose 说明这个能力是做什么的
+    - provides 是安装后提供的来源 key（对应 sources/<key>.yaml）
+    - detect 是已安装检测命令，退出码 0 表示 CLI 已就绪
+    - steps 是安装/登录指引，每步依次写 name、invoke（command / skill / manual）、run（command 时必写）、skill（skill 时必写）、do、optional；没有的键不写
+    - verify 是安装完成后核实能力的命令
+    - source_template 是内置来源模板路径（相对技能目录，例如 catalog/sources/zentao.yaml）
+  skeleton: |
+    key: {{key}}
+    purpose: {{purpose}}
+    provides: {{key}}
+    detect: command -v {{key}}
+    steps:
+      - name: 安装能力
+        invoke: manual
+        do: 按官方安装说明安装后重试
+    verify: {{key}} --version
+    source_template: catalog/sources/{{key}}.yaml
+
+# ======== 定时文件 schedules/<key>.yaml ========
+# 定时任务的可移植声明；本机原生调度器 ID 存在 schedules/.state/<key>.json，不写在这里。
+schedule:
+  fixed: [key, purpose, cron, timezone, flow, project, env, unattended, params, enabled, verified, verify]
+  unattended: [notify-only, read-only, allow-write]
+  prod_envs: [prod, production, prd]
+  rules:
+    - key 与文件名一致；purpose 说明这个定时任务做什么
+    - cron 只接受 5 段标准 cron（分 时 日 月 周），不支持秒
+    - timezone 是 IANA 时区名，例如 Asia/Shanghai
+    - flow 是本机 flows/ 或技能内置 catalog/flows/ 中的流程 key；project 是已登记项目；env 是目标环境
+    - unattended 写 notify-only（只通知）、read-only（只读）或 allow-write（预先授权流程中的读写步骤）
+    - allow-write 只允许 dev/test 等非生产环境；env 为 prod / production / prd 时拒绝
+    - params 是传给流程的附加参数（键值对），没有时写 {}；enabled 写 true 或 false
+    - verified 是核实日期（YYYY-MM-DD 开头），verify 是核实命令
+  skeleton: |
+    key: {{key}}
+    purpose: {{purpose}}
+    cron: '0 9 * * 1-5'
+    timezone: Asia/Shanghai
+    flow: {{flow}}
+    project: {{project}}
+    env: dev
+    unattended: notify-only
+    params: {}
+    enabled: true
     verified: 未核实
     verify: 未核实

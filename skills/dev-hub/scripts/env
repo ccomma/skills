@@ -13,7 +13,7 @@ SCHEMA="$SELF_DIR/../schema.yaml" # 项目文件格式规范：env init 按它�
 # 注册表根目录还没有 index.yaml（例如新电脑第一次使用）时新建一个空的；已有的文件一律不碰
 ensure_registry() {
   [ -f "$REG_ROOT/index.yaml" ] && return 0
-  mkdir -p "$REG_ROOT/projects" "$REG_ROOT/sources" "$REG_ROOT/flows"
+  mkdir -p "$REG_ROOT/projects" "$REG_ROOT/sources" "$REG_ROOT/flows" "$REG_ROOT/schedules"
   cat >"$REG_ROOT/index.yaml" <<'EOF'
 # 环境注册表（本地、跨项目、通用）
 #
@@ -69,11 +69,21 @@ usage() {
                                               回显部署计划；--confirm 才真正执行；部署方式取注册表 deploy.platform 或 deploy.mode
                                               项目有多个代码库、要部署的不是主代码库时，用 --repo 指定代码库清单（repos）里的名称
   env open <project> [--launch]               打印入口与登录方式；--launch 用系统浏览器打开
-  env source list                             列出来源清单（sources/<key>.yaml）
-  env source init <key> --purpose <用途>       按骨架新建一个来源文件
-  env flow list                               列出流程配方（flows/<key>.yaml）
+  env source list                             列出来源清单（sources/<key>.yaml）和内置来源模板
+  env source init <key> --purpose <用途>       按骨架新建一个来源文件；内置目录有模板时直接复制
+  env flow list                               列出流程配方（本机 flows/ 与内置 catalog/flows/）
   env flow init <key> --purpose <用途>        按骨架新建一个流程文件
   env flow plan <flow> <project> [--env dev]  逐步检查流程在这个项目上能不能做，列出没绑定的来源、没核实的值和要向用户问的问题；列出每一步执行什么
+  env doctor                                  检查注册表概况：内置能力、来源/流程模板、本机登记、定时任务绑定状态
+  env capability list | show <key> | install <key>
+                                              查看内置能力配方；install 会补齐本机来源模板并输出 agent 在本会话执行的安装/登录步骤和验证命令
+  env schedule add <key> --flow ... --project ... --env ... --cron ... --timezone ... --unattended ...
+                                              新建定时任务声明（schedules/<key>.yaml）；unattended 为 notify-only / read-only / allow-write，生产环境禁止 allow-write
+  env schedule list | show <key> | check [key] | remove <key>
+                                              查看、校验、删除定时任务声明
+  env schedule prompt <key>                   生成给原生定时任务的 message（不含时间和时区）
+  env schedule bind <key> <native_id> | unbind <key> | plan-sync | status
+                                              记录/移除本机原生定时任务 ID；输出原生定时同步计划；查看绑定状态
   env db <project> '<只读 SQL>'             用项目 db 段登记的地址、账号和密码取用命令查库（只读）
   env db <project> --confirm '<SQL>'        写库：调用前必须已向用户回显目标和 SQL 并得到确认
 EOF
@@ -171,7 +181,7 @@ run_template() {
   bash -n <<<"$rendered" 2>/dev/null || die "模板有 bash 语法错误"
   shift
   for kv in "$@"; do env_args+=("ENV_T_$kv"); done
-  env "${env_args[@]}" bash -eu -c "$rendered"
+  /usr/bin/env "${env_args[@]}" bash -eu -c "$rendered"
 }
 
 # 本地仓库当前分支与提交；HEAD 不在 origin/<分支> 上时 pushed 为否
@@ -264,16 +274,42 @@ cmd_init() {
 
 cmd_check() {
   if [ $# -eq 0 ]; then
-    local a=0 b=0
+    local a=0 b=0 c=0
     ruby "$SELF_DIR/registry.rb" "$REG_ROOT" "$SCHEMA" check || a=$?
     ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" check || b=$?
-    [ "$a" -eq 0 ] && [ "$b" -eq 0 ]
+    ruby "$SELF_DIR/schedule.rb" "$REG_ROOT" "$SCHEMA" check || c=$?
+    [ "$a" -eq 0 ] && [ "$b" -eq 0 ] && [ "$c" -eq 0 ]
     return
   fi
   local p
   local files=()
   for p in "$@"; do files+=("$(reg_file "$p")"); done
   ruby "$SELF_DIR/registry.rb" "$REG_ROOT" "$SCHEMA" check ${files[@]+"${files[@]}"}
+}
+
+cmd_doctor() {
+  count_yaml() {
+    if [ -d "$1" ]; then find "$1" -maxdepth 1 -name '*.yaml' 2>/dev/null | wc -l | tr -d ' '; else echo 0; fi
+  }
+  echo "注册表: $REG_ROOT"
+  local nproj nsrc nflow nsched
+  nproj="$(count_yaml "$REG_ROOT/projects")"
+  nsrc="$(count_yaml "$REG_ROOT/sources")"
+  nflow="$(count_yaml "$REG_ROOT/flows")"
+  nsched="$(count_yaml "$REG_ROOT/schedules")"
+  echo "本机登记: 项目 ${nproj}、来源 ${nsrc}、流程 ${nflow}、定时任务 ${nsched}"
+  echo
+  echo "== 内置能力 =="
+  ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" capability list
+  echo
+  echo "== 来源（本机 + 内置模板）=="
+  ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" source list
+  echo
+  echo "== 流程（本机 + 内置模板）=="
+  ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" flow list
+  echo
+  echo "== 定时任务 =="
+  ruby "$SELF_DIR/schedule.rb" "$REG_ROOT" "$SCHEMA" status
 }
 
 cmd_show() {
@@ -651,8 +687,11 @@ main() {
     health) cmd_health "$@" ;;
     deploy) cmd_deploy "$@" ;;
     open) cmd_open "$@" ;;
+    doctor) cmd_doctor "$@" ;;
     source) ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" source "$@" ;;
     flow) ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" flow "$@" ;;
+    capability) ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" capability "$@" ;;
+    schedule) ruby "$SELF_DIR/schedule.rb" "$REG_ROOT" "$SCHEMA" "$@" ;;
     db) cmd_db "$@" ;;
     "" | -h | --help | help) usage ;;
     *) die "未知子命令 ${sub}（env help 看用法）" ;;

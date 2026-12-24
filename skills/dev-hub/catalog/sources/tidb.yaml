@@ -1,0 +1,32 @@
+key: tidb
+purpose: TiDB（MySQL 协议）集群：查库、改数据；地址、账号和密码取用命令由各项目的 db 段提供，写库属于 policy.confirm
+project_fields: [host, port, database, account, password_cmd, envs, note]
+access:
+  entry: 数据库地址和端口由各项目的 db 段提供；几个环境地址不同时在 db.envs.<环境> 下分别登记，这时必须带 --env
+  credentials: 账号由各项目的 db 段提供；密码只登记取用命令 password_cmd（一条能输出密码的只读命令），执行时在进程内取用，不落任何文件
+operations:
+  - name: query
+    desc: 只读查库。表名和列名先用 SHOW COLUMNS 确认，不要猜。项目没有登记 db 时，用配置中心读该项目的配置，找 spring.datasource.url、username、password 这几项，把地址、端口、库名、账号名登记进 db 段，password_cmd 写一条能输出密码的只读取用命令，密码本身不登记
+    effect: read
+    invoke: command
+    run: env db <项目> --env <环境> '<SQL>'
+    params: [项目, 环境, SQL]
+    optional: no
+  - name: modify
+    desc: 改数据（UPDATE、INSERT、DDL、补数）。执行前先把 env db 打印的目标来源（账号@地址/库）和要执行的 SQL 原样回显给用户，得到确认后再执行
+    effect: write
+    invoke: command
+    run: env db <项目> --env <环境> --confirm '<SQL>'
+    params: [项目, 环境, SQL]
+    optional: no
+facts:
+  engine:
+    desc: 数据库类型和协议
+    value: TiDB（MySQL 协议）
+    verify: env db acquiring-core --env dev 'SELECT VERSION()' 能返回版本
+  mysql_mcp:
+    desc: MySQL MCP（mcp_MySQL_*）的限制：它连的是 yypay_dev 账号，对很多表没有列权限，只能查它有权限的表；查订单等用 env db
+    value: 2026-12-22 实测查 acquiring_core.t_business_order 被拒绝
+    verify: 用 MySQL MCP 查一次 acquiring_core.t_business_order，被拒绝则仍然如此
+verified: 2026-12-22 # 在 acquiring-core 上用 env db 只读查到一笔当天造的订单；加了 --env 之后 dev、test 各连一次只读查询通过，连到的是不同的主机
+verify: ~/.agents/skills/dev-hub/scripts/env db acquiring-core --env dev 'SELECT DATABASE(), @@port, VERSION()'

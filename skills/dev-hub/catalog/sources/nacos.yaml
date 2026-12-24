@@ -1,0 +1,22 @@
+key: nacos
+purpose: 共用的配置中心：按命名空间读各服务的配置，用来查数据库地址、账号这些配置项
+project_fields: [namespace, group, dataIds, read_only]
+access:
+  entry:
+    dev: dev-nacos.yoyipay.com # DNS 192.168.21.88
+    test: test-nacos.yoyipay.com # DNS 10.10.42.100
+  credentials: 无（auth_enabled=false，免鉴权）
+operations:
+  - name: read-config
+    desc: 只读。用 env show <项目> config.platform.read_only 取出项目登记的只读查询命令并执行，按 dataId 找到对应的配置文件后查找配置项。本来源没有登记写操作；写配置、上下线实例属于 policy.confirm，要做时先向用户确认
+    effect: read
+    invoke: agent
+    params: [项目, 环境, dataId, 配置项]
+    optional: yes
+facts:
+  api:
+    desc: 配置读写接口的根地址和版本
+    value: 'http://<host>/nacos/v1（版本 2.5.1，auth_enabled=false，免鉴权；写配置、上下线实例属 policy.confirm）'
+    verify: 浏览器或 curl 打开 http://dev-nacos.yoyipay.com/nacos/v1/console/health/readiness，返回 200
+verified: 2026-12-22 # dev / test 的健康检查各实查一次，返回 200
+verify: curl -sS -m 8 -o /dev/null -w '%{http_code}\n' http://dev-nacos.yoyipay.com/nacos/v1/console/health/readiness # 期望输出 200

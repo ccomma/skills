@@ -1,0 +1,69 @@
+key: fix-bug
+purpose: 从禅道取要处理的 Bug，先在环境上复现并给出推荐修改方案，再按根因文件判断责任人：本人负责就修改、自审、提交、代码审查、部署、验收并回写禅道；他组或前端负责就转派并备注；不需要解决时拒绝
+steps: # 每一步依次写 name、类型键、可选的 with 和 do；禅道的用法和命令见来源文件 sources/zentao.yaml
+  - name: 从禅道取要处理的 Bug
+    uses: zentao.my-items
+    with: { 类型: bugs }
+    do: "用户指定了 Bug 号时，改用 zentao.get-bug 取这个 Bug（Bug 号、标题、状态、严重程度、重现步骤、指派给、环境）。取到 Bug 后去掉 steps 里的 HTML 标签读重现步骤，先不要猜原因。没有指派给我的 Bug 时流程到此结束"
+  - name: 记下当前操作的禅道账号
+    uses: zentao.auth-status
+    do: "从返回的 data.account 记下当前禅道账号；后面判断是否本人负责、核对转派结果时用"
+  - name: 需要时查错误日志
+    uses: victorialogs.query
+    with: { 查询条件: "按 Bug 描述写，例如 level:error 或错误信息关键词", 最近多少分钟: 30 }
+    do: "按 Bug 描述和发生时间查；Bug 没写明发生在哪个环境时先问用户。项目没有登记日志平台时跳过这一步"
+    optional: yes
+  - name: 需要时核对配置项
+    uses: nacos.read-config
+    do: "按 dataId 找到对应配置文件后查配置项；只读，不改配置"
+    optional: yes
+  - name: 需要时只读查库收集证据
+    uses: tidb.query
+    do: "按 Bug 描述确定要查的表；表名和列名先用 SHOW COLUMNS 确认，不要猜。只读，不改数据"
+    optional: yes
+  - name: 在环境上复现 Bug，确认是否如测试所述，再定位根因并给出推荐修改方案
+    skill: systematic-debugging
+    with: { 问题: "第 1 步取到的 Bug 描述；第 3～5 步取到的日志、配置和数据证据" }
+    do: "必须先复现：按 Bug 的重现步骤在对应环境、接口或只读数据上验证现象，记录实际操作和实际结果，写清是否与测试描述一致；不能复现或环境不可用时如实说明，不要猜。确认现象后再结合代码定位根因文件、行号和影响范围，给出推荐修改方案（含验证办法）和其他备选方案。这一步只分析，不改代码"
+    confirm: no
+  - name: 按根因文件定位责任模块和负责人
+    uses: local-code.owner-of
+    with: { 根因文件: "来自第 6 步定位到的根因文件和行号", 当前禅道账号: "来自第 2 步" }
+    do: "用 env show <项目 key> members 取 members 和各自的 paths（每条是「代码库名:glob」，代码库名取项目 repos 的 name）。根因文件命中哪个成员的 paths，责任就归谁；成员 zentao 等于当前禅道账号是本人负责，直接进入下一步修改；命中其他成员是他组负责，跳到「在禅道上把 Bug 转派给对应负责人并备注」；只有前端文件命中（yongyi-yjf）、没有本人负责的后端文件是前端负责，也转派并备注；根因在本人负责的后端模块、同时需要改前端时，前端部分顺带一起改。匹配不到、命中多人或跨组时把候选和依据回显给用户，由用户指定，不要猜。这一步结束时把复现结果、根因、推荐修改方案和责任判断一起回显给用户"
+  - name: 需要改代码时按根因修改并重新跑单元测试
+    flow: fix-code-issue
+    do: "只在责任人判定为本人负责时做这一步，做完继续后面的提交步骤。把 Bug 描述、第 6 步的根因和推荐方案交给子流程，由它修改代码并重新跑单元测试；需要同时改前端时一并改。不需要改代码（例如配置或数据问题）时跳过这一步，向用户说明原因"
+  - name: 在禅道上把 Bug 转派给对应负责人并备注
+    uses: zentao.assign-bug
+    with: { 备注: "按下面要求写清复现结果、根因、推荐方案和转派原因" }
+    do: "只在责任人判定为他组或前端负责时做这一步，做完流程结束；转派账号来自项目文件 members 段的 zentao，纯前端问题转前端负责人。先回显 Bug ID、新指派人和要写的备注文本，等用户确认后再执行 zentao.assign-bug，写入后按 Bug ID 再查一次核对 assignedTo。备注写清复现结果、根因（文件/行号）、推荐方案和为什么转给这个负责人。未确认的 Bug 用 bug confirm，历史动作是「确认」并带备注，不是「编辑」；如果这个 Bug 已经确认过（confirmed=1），bug confirm 会失败，退回用 zentao bug update 改指派人（历史显示「编辑」，CLI 没有备注字段），把备注原文回显给用户，请用户在禅道页面手动补上"
+  - name: 在禅道上拒绝这个 Bug
+    uses: zentao.resolve-bug
+    do: "只在用户决定拒绝时做这一步，做完流程结束。解决结果按用户的意思选：willnotfix（不予解决）或 bydesign（设计如此），并退回给 Bug 的创建人。先回显 Bug ID、要写入的字段和新值，等用户确认后再执行，写入后按 Bug ID 再查一次核对"
+  - name: 提交前自审这次的改动
+    skill: code-self-review
+    do: 回读本次改动的全部文件，按 code-self-review 的检查项自审；发现问题先修再继续
+    confirm: no
+  - name: 提交改动
+    skill: git-commit
+    do: "先回显仓库、分支和改动的文件（目标来自项目文件的 repo 和 repos），等用户确认后再提交"
+    confirm: yes
+  - name: 把提交推送到 GitLab
+    uses: gitlab.push
+    do: "推送前回显远端地址和分支，等用户确认后再执行"
+  - name: 对这次提交的改动做代码审查
+    skill: code-review
+    do: "审查提交的改动；审查提出的问题回到「需要改代码时按根因修改并重新跑单元测试」那一步修复，修完重新自审、提交、推送和审查"
+    confirm: no
+  - name: 部署到指定环境
+    uses: zadig.deploy
+    do: "环境按用户指定的来，没指定时先问。项目有多个代码库、要部署的不是主代码库时，用 with 传代码库名；前后端都改了时分两个代码库部署"
+  - name: 等用户验收
+    manual: 改动已部署；请在环境上验证这个 Bug 已解决，并回复验证结果，回复后继续
+    do: 把部署结果（任务号、环境）和修复内容回显给用户，等用户回复
+  - name: 把修复结果回写禅道
+    uses: zentao.resolve-bug
+    with: { 解决结果: fixed }
+    do: "验收通过时把 Bug 标为已解决（解决结果 fixed）并写明解决办法；先回显 Bug ID 和要写入的字段，等用户确认后再执行，写入后按 Bug ID 再查一次核对。验收不通过时不改禅道，带着用户的反馈回到「在环境上复现 Bug，确认是否如测试所述，再定位根因并给出推荐修改方案」那一步"
+verified: 2026-12-24 # 计划命令在 yijiaofei 上验证；assign-bug 已用 bug confirm 实测可指派并写备注（未确认的 Bug）；已确认的 Bug 仍只能在页面补备注
+verify: env flow plan fix-bug yijiaofei --env dev

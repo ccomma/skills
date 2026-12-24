@@ -1,0 +1,16 @@
+key: zentao
+purpose: 禅道能力：检查或安装 zentao-cli、完成站点登录，并登记 zentao 来源
+provides: zentao
+detect: zentao --version
+steps:
+  - name: 确保 zentao-cli 可用
+    invoke: skill
+    skill: zentao-cli
+    do: 按 zentao-cli 技能的安装说明检查或安装 CLI；本会话已有 zentao-cli 技能时直接按它执行，不要让用户自己搜索 GitHub
+  - name: 登录禅道站点
+    invoke: command
+    run: zentao auth login --web
+    do: 只在 detect 或 verify 提示缺少凭据时执行；让用户在本机浏览器完成登录，不在对话里收集密码或 token
+    optional: yes
+verify: zentao auth status --verify --format=json --no-input
+source_template: catalog/sources/zentao.yaml

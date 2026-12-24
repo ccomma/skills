@@ -1,0 +1,19 @@
+key: seed-and-fix-data
+purpose: 造数并修数：先确认造数工厂连的环境，再按场景造数，到数据库里核对，必要时经用户确认后修改这条数据
+steps: # 每一步依次写 name、类型键、可选的 with 和 do；命令写在来源文件的操作里，这里不重复
+  - name: 看造数工厂当前连的是哪个环境
+    uses: data-factory.current-env
+    do: 看返回里的 currentEnv；不是目标环境时，先按 test-center 的 usage.rule 向用户确认再切换
+  - name: 造一笔收银台订单
+    uses: data-factory.seed
+    with: { 场景: 收银台订单 }
+  - name: 在数据库里核对这笔订单
+    uses: tidb.query
+    with: { SQL: 查这笔订单的只读 SQL }
+    do: 订单号来自第 2 步造数的结果；表名和列名先用 SHOW COLUMNS 确认，不要猜。acquiring-core 上的例子（2026-12-22 用过）：查 t_business_order 表的 business_order_no、trade_no、trade_status、trade_amount、pay_amount 这几列
+  - name: 需要时改这条数据
+    uses: tidb.modify
+    with: { SQL: 要执行的 UPDATE }
+    do: 先把 env db 打印的目标来源（账号@地址/库）和要执行的 SQL 原样回显给用户，得到确认后再执行，只改这一笔
+verified: 2026-12-22 # 以 acquiring-core 为对象用 flow plan 验证过：4 步全部就绪（第 4 步需要确认）
+verify: env flow plan seed-and-fix-data acquiring-core --env dev # 期望输出「全部步骤就绪」

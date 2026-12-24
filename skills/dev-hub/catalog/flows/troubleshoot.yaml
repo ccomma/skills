@@ -1,0 +1,24 @@
+key: troubleshoot
+purpose: 面向服务的日志排查：先查错误日志，再按业务单号或 traceId 追一笔交易的完整链路，需要时核对配置和数据库；全程只读
+steps: # 每一步依次写 name、类型键、可选的 with 和 do；命令写在来源文件的操作里，这里不重复
+  - name: 看这个服务在指定环境的错误日志
+    uses: victorialogs.query
+    with: { 查询条件: 'level:error', 最近多少分钟: 30 }
+    do: 从报错里记下订单号、交易号、traceId 或异常类名，后面几步用；没有错误日志时把时间范围放宽，或改成按业务关键词查
+  - name: 按订单号或交易号追这笔交易的完整日志
+    uses: victorialogs.query
+    with: { 查询条件: 第 1 步取到的订单号或交易号 }
+    do: 时间范围按交易发生的时间调整
+  - name: 按 traceId 查整条链路的日志（所有相关服务）
+    uses: victorialogs.query
+    with: { 查询条件: 'traceId:"<traceId>"', 是否查全部服务: 是 }
+    do: traceId 从前面几步的日志行里取（也可以来自接口响应或用户提供）；查全部服务才能查到上下游服务的日志，不加时只查本服务
+  - name: 需要核对配置项时读配置中心
+    uses: nacos.read-config
+    do: 按 dataId 找到对应的配置文件后查找配置项；只读，不改配置
+  - name: 需要核对数据时只读查库
+    uses: tidb.query
+    do: 表名和列名先用 SHOW COLUMNS 确认，不要猜。这个流程只读；改数据属于 seed-and-fix-data 流程，要用户确认
+    optional: yes
+verified: 2026-12-22 # 以 acquiring-core 为对象用 flow plan 验证过：5 步全部就绪
+verify: env flow plan troubleshoot acquiring-core --env dev # 期望输出「全部步骤就绪」

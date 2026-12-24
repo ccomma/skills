@@ -263,9 +263,19 @@ def check_project(path, name = File.basename(path, '.yaml'))
     end
   end
   if doc.key?('members')
+    member_keys = %w[part name zentao paths]
     (doc['members'].is_a?(Array) ? doc['members'] : []).each_with_index do |m, i|
-      next if m.is_a?(Hash) && m.keys == %w[part name zentao]
-      errs << "members 第 #{i + 1} 条的键应依次为 part、name、zentao，现在是 #{m.is_a?(Hash) ? m.keys.join(', ') : '不是「键: 值」的形式'}"
+      label = "members 第 #{i + 1} 条"
+      ok = m.is_a?(Hash) && m.keys[0, 3] == %w[part name zentao] && (m.keys - member_keys).empty?
+      unless ok
+        errs << "#{label} 的键应依次为 part、name、zentao，可选写 paths（负责的代码路径列表），现在是 #{m.is_a?(Hash) ? m.keys.join(', ') : '不是「键: 值」的形式'}"
+        next
+      end
+      next unless m.key?('paths')
+      paths = m['paths']
+      unless paths.is_a?(Array) && paths.all? { |p| p.is_a?(String) && !p.strip.empty? }
+        errs << "#{label} 的 paths 必须是字符串列表，每条写成「代码库名:glob」（例如 yijiaofei:**/property/**）；没有负责的路径时写 []"
+      end
     end
   end
 

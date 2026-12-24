@@ -12,7 +12,35 @@ description: 项目、环境与流程的连接入口，环境事实先查本地�
 - **最强**：事实只有一处，每条带 `verified`（核实日期）和 `verify`（核实命令），标「未核实」的值 CLI 会拒绝使用。注册表分两部分——来源清单（`sources/`，登记项目之外的一切：日志、配置中心、数据库、发布系统、禅道、GitLab、本地代码）和流程配方（`flows/`，用来源的操作、技能和人工操作拼出来），环境无关的步骤和环境相关的步骤可以排在同一条流程里；CLI 不内置任何来源的操作清单，接入一个来源就写一个来源文件，换一套日志平台或发布系统只改注册表。
 - **不是本 skill**：不实现任何能力——查日志、部署、造数交给来源上的操作，测试、调试等交给对应的技能，本 skill 只负责把它们排进流程；不代替 devflow（那是另一套开发流程）；保存或恢复会话上下文交给 session-handoff；造数工厂的收银台链路交给该项目内的技能；在代码里定位缺陷根因交给调试类技能，本 skill 只负责把日志取回来。
 
-`~/.agents/env` 还不存在时（例如新电脑第一次用），任何 `env` 命令都会先建好一个空的注册表，然后按「登记新项目」一节登记当前项目；以前登记过的事实要从备份里恢复，备份方式由用户决定。
+`~/.agents/env` 还不存在时（例如新电脑第一次用），任何 `env` 命令都会先建好一个空的注册表，然后按「登记新项目」一节登记当前项目；以前登记过的事实要从备份里恢复，备份方式由用户决定。技能包自带 `catalog/`：`catalog/capabilities/` 是能力安装配方，`catalog/sources/` 是来源模板，`catalog/flows/` 是通用流程模板；本机没有对应文件时 `env flow list/plan` 会回落到内置流程，`env source list` 和 `env doctor` 会列出内置来源模板，新电脑不靠对话记忆也能知道有哪些已有能力、来源和流程。
+
+## 新电脑、新 agent 接入顺序
+
+1. 运行 `env doctor`，看本机还缺什么来源、流程、能力、定时任务绑定。
+2. 缺能力时运行 `env capability list` 找配方，再运行 `env capability install <key>`；按输出的步骤在当前会话执行：需要 `skill` 的就调用对应技能，需要 `command` 的就在本机执行，需要登录的让用户在浏览器完成，不要收集密码或 token。完成后运行输出里的验证命令，并运行 `env check`。
+3. 用户根据自己的域登记项目：`env init <项目> --repo <目录> --purpose <用途>`，再按需补环境事实段。
+4. 用 `env flow plan <流程> <项目> --env <环境>` 检查缺口，按提示补来源或能力；全部就绪后再执行流程或添加定时任务。
+
+能力配方由技能目录维护；内置目录没有的能力，按「遇到没有现成流程的场景」探查后，用 `env source init` 登记来源，并可作为新的 `catalog/capabilities/<key>.yaml` 沉淀（改内置目录前先看交接文档）。
+
+## 定时自动执行（原生定时）
+
+定时任务声明放 `~/.agents/env/schedules/<key>.yaml`，本机原生定时任务 ID 放 `schedules/.state/<key>.json`；声明可移植，ID 属于本机。CLI 不能直接调用原生定时工具，必须由 agent 按下面的顺序操作：
+
+1. 交互会话里用 `env schedule add <key> --flow ... --project ... --env ... --cron ... --timezone ... --unattended ...` 创建声明；随后把 `env flow plan` 的步骤、写操作和环境回显给用户确认一次，因为创建后运行时不再逐次确认。
+2. `env schedule prompt <key>` 生成 `message`，不要自己改写时间或时区进去；原生定时工具按以下固定映射创建：
+   - `name`: `[dev-hub] <key>`
+   - `cron_expression` / `timezone`: 取声明里的 `cron` / `timezone`
+   - `message`: 取 `env schedule prompt <key>` 的输出
+   - `reuse_session`: `0`（每次新会话执行）
+   - `notify_trae_bot`: `1`（结果通知用户）
+3. 创建成功后运行 `env schedule bind <key> <native_id>`，把返回的任务 ID 记录到本机。
+4. 新电脑或新 agent：先 `env schedule plan-sync`，按输出的 `[create]` / `[pause]` / `[check]` 调用原生定时的对应动作，再 `env schedule bind` 记录新的本机 ID。禁用声明用 `env schedule remove` 或 `env schedule add --disabled`，删除原生任务必须用原生工具的 delete。
+5. 无人值守规则：
+   - `allow-write` 表示用户在创建定时任务时已预先授权流程里的读写步骤；仍必须按流程执行，`manual` 人工步骤、测试/CR/部署/页面验证失败、或超出流程范围的判断都要停下，把证据和待处理事项作为最终结果通知用户。
+   - 生产环境（`prod` / `production` / `prd`）禁止自动写操作；`env schedule add/check` 会拒绝生产环境的 `allow-write`，`prompt` 也会再次声明。
+   - 定时运行期间禁止创建或复制其他定时任务；同一任务不重入，写操作前按流程做幂等回查；失败不要强行回写成功状态。
+   - `env schedule status` 只反映本机绑定记录，实际原生任务状态用原生定时的 list/get 核对。
 
 ## CLI
 
@@ -23,10 +51,16 @@ description: 项目、环境与流程的连接入口，环境事实先查本地�
 | `env which [目录]` | 按目录找所属项目 key（标准输出只有 key）；所属系统群、关系，以及没登记时的提示在标准错误里 |
 | `env list` | 列出全部项目 |
 | `env init <项目> [--repo 目录] [--purpose 用途] [--parent 系统群key] [--with logs,db,relations]` | 新建项目文件并登记到 `index.yaml`；`--parent` 标上所属系统群（已有的项目也可以补标）；`--with` 在已有文件里补上指定段的骨架，已有的内容不动 |
-| `env check [项目]` | 按 `schema.yaml` 校验项目文件；不写项目名时连同 `index.yaml`、来源文件（`sources/`）和流程文件（`flows/`）一起校验全部 |
+| `env check [项目]` | 按 `schema.yaml` 校验项目文件；不写项目名时连同 `index.yaml`、来源文件（`sources/`）、流程文件（`flows/`）和定时任务（`schedules/`）一起校验全部 |
 | `env source list` / `env source init <key> --purpose <用途>` | 列出来源清单；按骨架新建一个来源文件 |
 | `env flow list` / `env flow init <key> --purpose <用途>` | 列出流程配方；按骨架新建一个流程文件 |
 | `env flow plan <流程> <项目> [--env dev]` | 逐步检查流程在这个项目上能不能做，只列计划、不执行：引用操作的步骤列出用哪个来源（项目通过哪个段绑定了它）、执行什么命令或由谁完成、是否要先等用户确认，没绑定来源的步骤列出缺什么，技能步骤列出调用哪个技能、传什么参数，人工步骤列出在哪里等用户；标为可选的步骤没绑定时跳过；必需步骤全部就绪时退出码为 0 |
+| `env doctor` | 检查注册表概况：本机登记的项目/来源/流程/定时任务数量、内置能力及检测状态、本机缺少的来源模板和流程模板、定时任务绑定状态；新电脑或新会话先跑它 |
+| `env capability list` / `env capability show <key>` / `env capability install <key>` | 查看内置能力配方；`install` 会检查 detect、在本机没有时从内置模板补齐来源文件，并输出 agent 在当前会话按序执行的安装/登录步骤和验证命令 |
+| `env schedule add <key> --flow <流程> --project <项目> --env <环境> --cron "<5段cron>" --timezone <时区> --unattended <策略> [--purpose <用途>] [--params k=v,...] [--disabled]` | 新建定时任务声明（`schedules/<key>.yaml`）；`unattended` 为 `notify-only` / `read-only` / `allow-write`，生产环境禁止 `allow-write` |
+| `env schedule list` / `env schedule show <key>` / `env schedule check [key]` / `env schedule remove <key>` | 查看、校验、删除定时任务声明；`env check` 会自动校验全部定时任务 |
+| `env schedule prompt <key>` | 生成交给原生定时任务的 `message`（不含时间和时区）；`allow-write` 会写明预授权读写步骤和失败停止规则 |
+| `env schedule bind <key> <native_id>` / `env schedule unbind <key>` / `env schedule plan-sync` / `env schedule status` | 记录或移除本机原生定时任务 ID；输出 create/update/pause 的同步计划；查看已启用和绑定状态 |
 | `env db <项目> [--env dev\|test] '<只读 SQL>'` | 用项目 `db` 段登记的地址、账号和密码取用命令查库，只允许 `SELECT` / `SHOW` / `DESCRIBE` / `EXPLAIN`；项目按环境登记地址（`db.envs.<环境>`）时必须带 `--env` |
 | `env db <项目> --env <环境> --confirm '<SQL>'` | 写库；调用前必须已按铁律 3 向用户回显目标和 SQL 并得到确认 |
 | `env show <项目> [点号路径]` | 打印项目注册表原文，或某一条的值 |
@@ -78,7 +112,9 @@ CLI 只做三件事——读注册表、把模板里的 `{{name}}` 换成注册�
 
 一个项目可以有多个代码库。代码库清单（`repos`）里每个代码库写本地路径和对应的 GitLab 仓库，主代码库的路径写在 `repo`；部署其他代码库时用 `env deploy <项目> --repo <代码库名>`。
 
-项目各部分的负责人（前端、后端等各是谁、禅道账号名）登记在项目文件的 `members` 段，用 `env init <项目> --with members` 生成骨架后填写；流程里要把 Bug 转派给其他负责人时，用 `env show <项目> members` 取。
+项目各部分的负责人（前端、后端等各是谁、禅道账号名、负责哪些代码路径）登记在项目文件的 `members` 段，用 `env init <项目> --with members` 生成骨架后填写；流程里要把 Bug 转派给其他负责人、或判断 Bug 是否由当前操作者负责时，用 `env show <项目> members` 取。
+
+`members` 每条的键依次是 `part`（负责的部分）、`name`（姓名）、`zentao`（禅道账号名），可选写 `paths`（负责的代码路径列表，每条写成「代码库名:glob」，代码库名取项目 `repos` 里的 `name`，例如 `yijiaofei:**/property/**`、`yongyi-yjf:src/**`）。按根因文件判断责任人时：用根因文件的路径匹配 `paths`，命中哪个成员就归谁；成员的 `zentao` 等于当前禅道登录账号（`zentao auth status` 的 `data.account`）是本人负责，命中其他成员是他组负责，命中不到、命中多人或有歧义时把候选回显给用户确认，不要猜。`fix-bug` 流程按这个约定执行：先复现 Bug，再给推荐修改方案，再按根因文件判断负责人——本人负责就修改，他组或前端负责就指派并备注。
 
 ## 项目文件的格式只由 schema.yaml 规定
 
@@ -99,7 +135,7 @@ CLI 只做三件事——读注册表、把模板里的 `{{name}}` 换成注册�
 - **接入新来源时先自己探查**，把能做的事分解成操作写进来源文件。第一次分解不全没关系，流程用到缺的操作时 `env flow plan` 报出来再补。
 - 多个项目共用的来源登记在来源清单里，项目文件只写 `platform: <key>` 和项目自己的取值。CLI 读取时把来源的 `access`、`facts` 里的取值和项目自己的取值合并到该段的 `platform` 下，所以 `env show <项目> logs.platform.entry` 取到的是合并后的值。`env source list` 看已登记的来源。
 - **第二部分：流程配方 `~/.agents/env/flows/<key>.yaml`。** 一个流程一个文件，`steps` 里每一步依次写 `name`（做什么）、类型键（`uses` / `skill` / `manual` / `flow` 四选一，见下一节），再按需写 `with`（参数）、`do`（补充说明）、`confirm`、`optional`，没有时不写。排查问题用现成的 `troubleshoot` 流程（查错误日志 → 按订单号追这笔交易的日志，或按 traceId 用 `--all-services` 查所有相关服务的日志（查询条件写 `traceId:"<traceId>"`） → 需要时读配置、只读查库）。`env flow list` 看已有流程；`env flow plan <流程> <项目> --env <环境>` 逐步检查这个流程在该项目上能不能做，并列出每一步用什么、没绑定的来源和要向用户问的问题。
-- **格式同样由 `schema.yaml` 规定。** 来源文件和流程文件的键都是固定的，出现没定义的键，`env check` 不通过。新来源用 `env source init <key> --purpose <用途>` 生成骨架，新流程用 `env flow init <key> --purpose <用途>`；`env check` 会连同这两类文件一起校验。
+- **格式同样由 `schema.yaml` 规定。** 来源文件、流程文件和定时文件的键都是固定的，出现没定义的键，`env check` 不通过。新来源用 `env source init <key> --purpose <用途>` 生成骨架（内置目录有模板时直接复制），新流程用 `env flow init <key> --purpose <用途>`；新定时任务用 `env schedule add ...`；`env check` 会连同这些文件一起校验。
 
 ## 流程的步骤
 

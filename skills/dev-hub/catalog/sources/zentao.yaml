@@ -1,0 +1,101 @@
+key: zentao
+purpose: 共用的禅道：查产品、项目、需求、任务和 Bug；转派、解决等写入与状态流转要先回显对象并经用户确认
+access:
+  entry: https://zentao.yoyipay.com
+  credentials: 用 zentao-cli 本机保存的默认账号（zentao profile list 查看）；凭据文件 ~/.config/zentao/zentao.json，只写取用方式，不读取、不打印 token；缺凭据时由 zentao-cli 发起网页登录
+operations: # 机器处理一律带 --format=json --no-input；结果用 jq 从 data 取，分页信息在 meta（total / returned / hasMore / truncated）；列表默认只取第一页，全量加 --all
+  - name: auth-status
+    desc: 在线核验当前账号
+    effect: read
+    invoke: command
+    run: zentao auth status --verify --format=json --no-input
+    params: []
+    optional: no
+  - name: list-products
+    desc: 产品列表；产品 ID 是查需求、Bug 的范围
+    effect: read
+    invoke: command
+    run: zentao product list --format=json --no-input
+    params: []
+    optional: no
+  - name: list-projects
+    desc: 项目列表
+    effect: read
+    invoke: command
+    run: zentao project list --format=json --no-input
+    params: []
+    optional: no
+  - name: list-executions
+    desc: 某个项目下的迭代（迭代 ID 是查任务的范围）
+    effect: read
+    invoke: command
+    run: zentao execution project-executions --project-id <项目ID> --format=json --no-input
+    params: [项目ID]
+    optional: no
+  - name: list-stories
+    desc: 需求列表。用户说的迭代、时间范围按名称或 openedDate 在取回的结果里对；列表没有按日期筛选的参数，取回后自己过滤
+    effect: read
+    invoke: command
+    run: zentao story list --scope products --scope-id <产品ID> [--browse-type <类型>] [--order-by <排序>] [--all] --format=json --no-input
+    params: [产品ID, 类型, 排序]
+    optional: no
+  - name: list-bugs
+    desc: Bug 列表；只看未解决的加 --browse-type unresolved，全量加 --all
+    effect: read
+    invoke: command
+    run: zentao bug list --scope products --scope-id <产品ID> [--browse-type unresolved] [--all] --format=json --no-input
+    params: [产品ID]
+    optional: no
+  - name: list-tasks
+    desc: 某个迭代下的任务列表，看状态、预计和剩余工时（estimate、left）和延期天数（delay）。这里要迭代 ID，传项目 ID 会报「您无权访问该迭代」。已结束、临近截止但未完成的任务、剩余工时为 0 的未完成任务、delay 大于 0 的任务，是要提示给用户的风险点
+    effect: read
+    invoke: command
+    run: zentao task list --execution-id <迭代ID> --format=json --no-input
+    params: [迭代ID]
+    optional: no
+  - name: my-items
+    desc: 指派给当前账号的任务、Bug、需求或待办；类型填 tasks、bugs、stories、todos 之一
+    effect: read
+    invoke: command
+    run: zentao my <类型> --format=json --no-input
+    params: [类型]
+    optional: no
+  - name: get-bug
+    desc: 查某个 Bug 的详情。steps 是 HTML，先去掉标签再读；story、task 字段能关联到需求和任务。原因和方案要结合代码仓库定位，交给调试类技能，禅道只提供 Bug 描述
+    effect: read
+    invoke: command
+    run: zentao bug get <BugID> --fields id,title,status,confirmed,severity,pri,openedBy,openedDate,assignedTo,resolvedBy,resolution,story,task,execution,steps --format=json --no-input
+    params: [BugID]
+    optional: no
+  - name: help
+    desc: 用某个动作前先查参数、必填项和版本要求
+    effect: read
+    invoke: command
+    run: zentao help <资源> <动作> --format=json --no-input
+    params: [资源, 动作]
+    optional: no
+  - name: assign-bug
+    desc: 把 Bug 确认并转派给负责人、写备注。用 bug confirm（本站 22.7 支持）：未确认的 Bug 用这个，历史动作是「确认」而不是「编辑」，备注进历史记录。已经确认过的 Bug（confirmed=1）调用会失败，退回用 zentao bug update 改指派人（历史显示「编辑」，没有备注字段），备注需用户在禅道页面手动补。参数以 help 为准
+    effect: write
+    invoke: command
+    run: zentao bug confirm <BugID> --assigned-to <禅道账号> --comment <备注> --format=json --no-input
+    params: [BugID, 禅道账号, 备注]
+    optional: no
+  - name: resolve-bug
+    desc: 解决或拒绝 Bug。本站在用的解决结果有八种：bydesign、duplicate、external、fixed、notrepro、postponed、tostory、willnotfix；拒绝用 willnotfix（不予解决）或 bydesign（设计如此），并退回给 Bug 的创建人。参数以 help 为准
+    effect: write
+    invoke: command
+    run: zentao bug resolve <BugID> --resolution <解决结果> [--assigned-to <退回给谁>] [--comment <原因或解决办法>]
+    params: [BugID, 解决结果, 退回给谁, 原因或解决办法]
+    optional: no
+facts:
+  tool:
+    desc: 能力由 zentao-cli 技能提供（本地命令 zentao）；dev-hub 只登记事实，不实现任何能力
+    value: zentao-cli（本地命令 zentao，装在 /opt/homebrew/bin）
+    verify: zentao --version 能输出版本号
+  server_version:
+    desc: 禅道服务端版本；本机 CLI 0.8.0、SDK 0.9.12。本站不支持 setting work-hours（需要禅道 23.0），按天报工时前先向用户确认每天的小时数
+    value: 22.7
+    verify: zentao help setting work-hours --format=json --no-input 会提示版本不满足
+verified: 2026-12-24 # 实测：bug confirm 2239 --assigned-to yujn --comment ... 成功（confirmed 0→1、assignedTo=yujn、历史动作是确认不是编辑）；bug update 改指派人会显示为编辑且不能写备注；其余只读命令按原记录
+verify: zentao auth status --verify --format=json --no-input # 期望 ok 为 true、data.verified 为 true

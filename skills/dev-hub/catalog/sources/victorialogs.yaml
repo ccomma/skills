@@ -1,0 +1,29 @@
+key: victorialogs
+purpose: 共用的日志平台：查各服务在 dev / test 的运行日志
+project_fields: [stream, per_service, level_field, note]
+access:
+  entry:
+    dev: https://dev-logs.yoyipay.com/select/logsql/query
+    test: https://test-logs.yoyipay.com/select/logsql/query
+  credentials: 无（内网免鉴权，GET 即可）
+operations:
+  - name: query
+    desc: 按查询条件查某个项目的服务在指定环境的日志。查其他服务的日志要查全部服务（命令里加 --all-services）；按 traceId 查写 traceId:"<traceId>"
+    effect: read
+    invoke: command
+    run: env logs <项目> --env <环境> [--minutes <最近多少分钟>] [--limit <条数>] [--pretty] [--all-services] '<查询条件>'
+    params: [项目, 环境, 查询条件, 最近多少分钟, 条数, 是否查全部服务]
+    optional: no
+facts:
+  kind:
+    desc: env logs 内置的日志适配器名；换一种日志平台时另建一个来源，不要改这里
+    value: VictoriaLogs
+    verify: env logs acquiring-core --env dev --limit 1 '*' 能返回日志行
+  ui:
+    desc: 浏览器里人工看日志的地址（按环境）
+    value:
+      dev: https://dev-logs.yoyipay.com/select/vmui/
+      test: https://test-logs.yoyipay.com/select/vmui/
+    verify: 在浏览器里打开，能看到查询页面
+verified: 2026-12-22 # dev / test 的查询地址各实查一次，返回 200
+verify: curl -sS -m 15 -o /dev/null -w '%{http_code}\n' -G https://dev-logs.yoyipay.com/select/logsql/query --data-urlencode 'query=*' --data-urlencode 'limit=1' # 期望输出 200

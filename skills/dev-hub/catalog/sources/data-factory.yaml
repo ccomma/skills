@@ -1,0 +1,23 @@
+key: data-factory
+purpose: 造数工厂（test-center 提供的本地服务）：按场景一键造数，用于联调与排查
+provider: test-center
+access:
+  entry: 入口和可用接口见提供方项目 test-center 的 api 段（env show test-center api）
+  credentials: 由提供方项目 test-center 的 api 段和 credentials 段给出
+operations:
+  - name: current-env
+    desc: 看造数工厂当前连的是哪个环境（返回里的 currentEnv）
+    effect: read
+    invoke: command
+    run: curl -sS -m 8 "$(env show test-center api.base)/api/config"
+    params: []
+    optional: no
+  - name: seed
+    desc: 按场景造数。造数动作按 test-center 的 usage.rule 直接做，不需要停下来确认；切换环境必须先向用户确认。例如收银台订单：在 test-center 项目目录执行 node scripts/cashier-flow.js（请求顺序和参数见 test-center 的 api.cashier_flow），记下业务订单号
+    effect: seed
+    invoke: agent
+    params: [场景]
+    optional: no
+facts: {}
+verified: 2026-12-22 # test-center 的健康检查两项通过
+verify: ~/.agents/skills/dev-hub/scripts/env health test-center

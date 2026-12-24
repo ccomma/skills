@@ -26,8 +26,31 @@ SOURCE_OPTIONAL = %w[provider project_fields]
 ACCESS_KEYS = SCHEMA.dig('source', 'access_keys') || []
 OPERATION_KEYS = SCHEMA.dig('source', 'operation_keys') || []
 OPERATION_REQUIRED = %w[name desc effect invoke params optional]
+CAPABILITY_FIXED = SCHEMA.dig('capability', 'fixed') || []
+CAPABILITY_STEP_KEYS = SCHEMA.dig('capability', 'step_keys') || []
+SKILL_ROOT = File.dirname(File.expand_path(schema_path))
+CATALOG_DIR = File.join(SKILL_ROOT, 'catalog')
 KEY_RE = /\A[a-z0-9][a-z0-9-]*\z/
 YES_NO = [true, false, 'yes', 'no'].freeze
+
+def catalog_file(kind, key)
+  File.join(CATALOG_DIR, kind, "#{key}.yaml")
+end
+
+# 流程优先读本机 flows/，没有时回落到技能内置 catalog/flows/
+def find_flow_file(key)
+  [flow_path(key), catalog_file('flows', key)].find { |p| File.file?(p) }
+end
+
+def flow_available?(key)
+  !find_flow_file(key).nil?
+end
+
+# 来源模板：只在本机 sources/ 没有该来源时用于初始化，不替代本机已登记的来源
+def source_template_file(key)
+  p = catalog_file('sources', key)
+  File.file?(p) ? p : nil
+end
 
 # 流程文件的必备键从骨架里取：把占位符换成普通值后再解析
 def flow_spec
@@ -245,7 +268,7 @@ def check_flow(path, name = File.basename(path, '.yaml'))
     when 'flow'
       sub = s['flow'].to_s
       errs << "#{label} 的 flow 要写另一个流程的 key（小写字母、数字、连字符），现在是 #{sub}" unless sub =~ KEY_RE
-      errs << "#{label} 调用的流程 #{sub} 没有登记（flows/#{sub}.yaml 不存在）" unless File.file?(flow_path(sub))
+      errs << "#{label} 调用的流程 #{sub} 没有登记（本机 flows/ 和内置 catalog/flows/ 里都没有）" unless flow_available?(sub)
       errs << "#{label} 调用的流程就是本流程（#{name}），流程不能调用自己" if sub == name
       errs << "#{label} 是子流程步骤，不写 confirm（确认规则由子流程里各步骤自己决定）" if s.key?('confirm')
       errs << "#{label} 是子流程步骤，不写 optional（子流程里的步骤自己决定要不要跳过）" if s.key?('optional')
@@ -256,8 +279,9 @@ end
 
 # 一个流程通过子流程步骤调用了哪些流程
 def sub_flows_of(key)
-  return [] unless File.file?(flow_path(key))
-  steps = (YAML.load_file(flow_path(key)) || {})['steps'] || []
+  file = find_flow_file(key)
+  return [] unless file
+  steps = (YAML.load_file(file) || {})['steps'] || []
   steps.select { |s| s.is_a?(Hash) && s.keys[1] == 'flow' }.map { |s| s['flow'].to_s }
 end
 
@@ -390,7 +414,9 @@ def cmd_plan
   env = i ? args[i + 1] : nil
   flow_key, project_key = args.reject.with_index { |a, idx| a == '--env' || (idx > 0 && args[idx - 1] == '--env') }
   abort '[env] 用法: env flow plan <流程> <项目> [环境]' unless flow_key && project_key
-  flow, err = read_hash(flow_path(flow_key), "流程 #{flow_key}")
+  flow_file = find_flow_file(flow_key)
+  abort "[env] 流程 #{flow_key} 没有登记（本机 flows/ 和内置 catalog/flows/ 里都没有）；env flow list 看已有流程" unless flow_file
+  flow, err = read_hash(flow_file, "流程 #{flow_key}")
   abort "[env] #{err}；env flow list 看已有流程" if err
   pfile = File.join(ROOT, 'projects', "#{project_key}.yaml")
   abort "[env] 读不到项目 #{project_key}（#{pfile} 不存在；env list 看已有项目）" unless File.file?(pfile)
@@ -417,7 +443,9 @@ def cmd_plan
       sub = s['flow'].to_s
       abort "[env] 流程循环调用：#{(chain + [sub]).join(' → ')}；先运行 env check 看是哪两个流程互相调用" if chain.include?(sub)
       puts "#{pad}#{no} #{s['name']}［#{tag}］按顺序执行子流程 #{sub} 的步骤#{do_note}"
-      render.call((YAML.load_file(flow_path(sub)) || {})['steps'] || [], no, chain + [sub])
+      sub_file = find_flow_file(sub)
+      abort "[env] 流程 #{sub} 没有登记（本机 flows/ 和内置 catalog/flows/ 里都没有）" unless sub_file
+      render.call((YAML.load_file(sub_file) || {})['steps'] || [], no, chain + [sub])
       next
     end
     if %w[skill manual].include?(type)
@@ -476,11 +504,147 @@ def cmd_plan
     unless questions.empty?
       puts '需要向用户问清楚（一次问完）：'
       questions.each { |need, ns| puts "  - 第 #{ns.join('、')} 步（#{need}）？入口是什么？凭证从哪里取？" }
-      puts "问清后：来源没登记的，用 env source init <key> --purpose <用途> 登记；项目缺取值的，用 env init #{project_key} --with <段名> 补上段落，段落里写 platform: <来源 key>（内置命令读取的来源）或在 sources 段绑定，env check 通过后再继续。" if (ask_kinds & %w[no_source no_provider]).any?
+      puts "问清后：来源没登记的，用 env source init <key> --purpose <用途>（内置目录有模板时直接复制；也可先 env capability list 看有没有安装配方）；项目缺取值的，用 env init #{project_key} --with <段名> 补上段落，段落里写 platform: <来源 key>（内置命令读取的来源）或在 sources 段绑定，env check 通过后再继续。" if (ask_kinds & %w[no_source no_provider]).any?
       puts "问清后：用 env init #{project_key} --with <段名> 补上段落，写 platform: <来源 key> 并填好这个项目的取值（或在项目文件的 sources 段绑定），env check 通过后再继续。" if ask_kinds.include?('no_project')
     end
     exit 1
   end
+end
+
+# ---- 内置能力目录 catalog/capabilities/*.yaml ----
+
+def capability_files
+  Dir[File.join(CATALOG_DIR, 'capabilities', '*.yaml')].sort
+end
+
+def capability_path(key)
+  catalog_file('capabilities', key)
+end
+
+def check_capability(path, name = File.basename(path, '.yaml'))
+  doc, err = read_hash(path, "能力 #{name}")
+  return [[err], []] if err
+  errs = []
+  infos = []
+  unknown = doc.keys - CAPABILITY_FIXED
+  errs << "有规范里没有的键：#{unknown.join('、')}（只能是 #{CAPABILITY_FIXED.join(', ')}，见 schema.yaml）" unless unknown.empty?
+  present = doc.keys & CAPABILITY_FIXED
+  errs << "键的顺序应为 #{present.sort_by { |k| CAPABILITY_FIXED.index(k) }.join(', ')}，现在是 #{present.join(', ')}" unless ordered?(present, CAPABILITY_FIXED)
+  (CAPABILITY_FIXED - %w[steps source_template]).each { |k| errs << "缺少必备键 #{k}" unless doc.key?(k) }
+  errs << "key 应为 #{name}（与文件名一致）" unless doc['key'].to_s == name
+  errs << "purpose 不能为空" if doc['purpose'].to_s.strip.empty?
+  errs << "provides 只能用小写字母、数字、连字符，现在是 #{doc['provides']}" unless doc['provides'].to_s =~ KEY_RE
+  errs << "detect 不能为空" if doc['detect'].to_s.strip.empty?
+  errs << "verify 不能为空" if doc['verify'].to_s.strip.empty?
+  tpl = doc['source_template'].to_s
+  if tpl.empty?
+    errs << "缺少 source_template（内置来源模板路径，例如 catalog/sources/#{doc['provides']}.yaml）"
+  elsif !File.file?(File.expand_path(tpl, SKILL_ROOT))
+    errs << "source_template 指向的文件不存在：#{tpl}（相对技能目录 #{SKILL_ROOT}）"
+  end
+  steps = doc['steps']
+  unless steps.is_a?(Array) && !steps.empty?
+    errs << 'steps 至少要有一项安装指引'
+  else
+    steps.each_with_index do |s, i|
+      label = "第 #{i + 1} 步"
+      unless s.is_a?(Hash)
+        errs << "#{label} 必须是「键: 值」的形式"
+        next
+      end
+      bad = s.keys - CAPABILITY_STEP_KEYS
+      errs << "#{label} 有规范里没有的键：#{bad.join('、')}（只能是 #{CAPABILITY_STEP_KEYS.join(', ')}）" unless bad.empty?
+      errs << "#{label} 的键顺序应为 #{(s.keys & CAPABILITY_STEP_KEYS).sort_by { |k| CAPABILITY_STEP_KEYS.index(k) }.join(', ')}，现在是 #{(s.keys & CAPABILITY_STEP_KEYS).join(', ')}" unless ordered?(s.keys & CAPABILITY_STEP_KEYS, CAPABILITY_STEP_KEYS)
+      %w[name invoke].each { |k| errs << "#{label} 缺少必备字段 #{k}" unless s.key?(k) }
+      errs << "#{label} 的 name 不能为空" if s['name'].to_s.strip.empty?
+      case s['invoke']
+      when 'command'
+        errs << "#{label} 的 invoke 是 command，必须写 run" if s['run'].to_s.strip.empty?
+        errs << "#{label} 的 invoke 是 command，不能写 skill" if s.key?('skill')
+      when 'skill'
+        errs << "#{label} 的 invoke 是 skill，必须写 skill" if s['skill'].to_s.strip.empty?
+        errs << "#{label} 的 invoke 是 skill，不能写 run" if s.key?('run')
+      when 'manual'
+        errs << "#{label} 的 invoke 是 manual，不能写 run 或 skill" if s.key?('run') || s.key?('skill')
+      else
+        errs << "#{label} 的 invoke 只能写 command、skill 或 manual，现在是 #{s['invoke']}"
+      end
+      errs << "#{label} 的 optional 只能写 yes 或 no" if s.key?('optional') && !yes_no_ok?(s['optional'])
+    end
+  end
+  [errs, infos]
+end
+
+def capability_for(key)
+  file = capability_path(key)
+  abort "[env] 内置能力目录里没有 #{key}（catalog/capabilities/#{key}.yaml 不存在）；env capability list 看已有能力" unless File.file?(file)
+  errs, = check_capability(file, key)
+  abort "[env] 能力 #{key} 的配方不符合规范：\n  - #{errs.join("\n  - ")}" unless errs.empty?
+  [file, YAML.load_file(file) || {}]
+end
+
+def detect_ok?(cmd)
+  system('bash', '-c', cmd.to_s, out: File::NULL, err: File::NULL)
+end
+
+def cmd_capability_list
+  files = capability_files
+  if files.empty?
+    puts '（内置目录还没有能力配方）'
+    return
+  end
+  files.each do |f|
+    name = File.basename(f, '.yaml')
+    errs, = check_capability(f, name)
+    if errs.empty?
+      doc = YAML.load_file(f) || {}
+      state = detect_ok?(doc['detect']) ? '检测通过' : 'CLI 未就绪'
+      src = File.file?(source_path(doc['provides'].to_s)) ? '来源已登记' : '来源未登记'
+      puts [doc['key'], doc['purpose'], state, src].join("\t")
+    else
+      puts [name, '配方不合规', errs.first].join("\t")
+    end
+  end
+end
+
+def cmd_capability_show
+  key = ARGV[4].to_s
+  abort '[env] 用法: env capability show <key>' unless key =~ KEY_RE
+  file, = capability_for(key)
+  puts File.read(file)
+end
+
+def cmd_capability_install
+  key = ARGV[4].to_s
+  abort '[env] 用法: env capability install <key>' unless key =~ KEY_RE
+  _, doc = capability_for(key)
+  provides = doc['provides'].to_s
+  puts "能力: #{key} — #{doc['purpose']}"
+  detected = detect_ok?(doc['detect'])
+  puts "检测: #{doc['detect']} → #{detected ? '已就绪' : '未就绪（按下面步骤安装 CLI）'}"
+  tpl = File.expand_path(doc['source_template'].to_s, SKILL_ROOT)
+  if File.file?(source_path(provides))
+    puts "本机来源: #{source_path(provides)} 已登记，保留原文件不改动"
+  elsif File.file?(tpl)
+    FileUtils.mkdir_p(File.dirname(source_path(provides)))
+    FileUtils.cp(tpl, source_path(provides))
+    puts "本机来源: 已从内置模板复制到 #{source_path(provides)}"
+  else
+    abort "[env] 来源模板不存在：#{tpl}"
+  end
+  puts '执行步骤（由 agent 在当前会话依次完成）：'
+  (doc['steps'] || []).each_with_index do |s, i|
+    how = case s['invoke']
+          when 'command' then "执行：#{s['run']}"
+          when 'skill' then "调用技能 #{s['skill']}"
+          else '人工处理'
+          end
+    opt = s['optional'].to_s == 'yes' || s['optional'] == true ? '（需要时才做）' : ''
+    puts "  #{i + 1}. #{s['name']}［#{s['invoke']}］#{how}#{opt}"
+    puts "     #{s['do']}" if s['do']
+  end
+  puts "验证: #{doc['verify']}"
+  puts '完成后运行 env check，并把安装/登录结果回报用户；不要把密码、token 写进注册表。'
 end
 
 case [KIND, mode]
@@ -490,6 +654,14 @@ when %w[source list], %w[flow list]
   is_src = KIND == 'source'
   files = Dir[File.join(ROOT, is_src ? 'sources' : 'flows', '*.yaml')].sort
   if files.empty?
+    local_keys = []
+  else
+    local_keys = files.map { |f| File.basename(f, '.yaml') }
+  end
+  builtin = Dir[File.join(CATALOG_DIR, is_src ? 'sources' : 'flows', '*.yaml')].sort.select do |f|
+    !local_keys.include?(File.basename(f, '.yaml'))
+  end
+  if files.empty? && builtin.empty?
     puts "（还没有登记任何#{is_src ? '来源' : '流程'}）"
   else
     files.each do |f|
@@ -500,13 +672,29 @@ when %w[source list], %w[flow list]
         puts [d['key'], d['purpose']].join("\t")
       end
     end
+    builtin.each do |f|
+      d = YAML.load_file(f) || {}
+      if is_src
+        puts [d['key'], d['purpose'], "#{(d['operations'] || []).size} 个操作", '内置模板（本机未登记，可用 env source init 或 env capability install 补齐）'].join("\t")
+      else
+        puts [d['key'], d['purpose'], '内置模板（本机未登记，可直接用 flow plan 或复制到本机 flows/）'].join("\t")
+      end
+    end
   end
 when %w[source init]
   key = ARGV[4].to_s
   abort '[env] 用法: env source init <key> --purpose <用途>' unless key =~ KEY_RE
   flags = parse_flags(ARGV[5..-1] || [], %w[purpose])
-  abort '[env] 要提供 --purpose <用途>' if flags['purpose'].to_s.strip.empty?
-  write_from_skeleton(source_path(key), key, 'key' => key, 'purpose' => scalar(flags['purpose'].strip))
+  tpl = source_template_file(key)
+  if tpl && !File.exist?(source_path(key))
+    FileUtils.mkdir_p(File.dirname(source_path(key)))
+    FileUtils.cp(tpl, source_path(key))
+    puts "已从内置来源模板创建 #{source_path(key)}"
+    puts '下一步：按来源的 verify 核实本机环境，必要时把值改成实际值并更新 verified（日期）和 verify；然后运行 env check'
+  else
+    abort '[env] 要提供 --purpose <用途>' if flags['purpose'].to_s.strip.empty?
+    write_from_skeleton(source_path(key), key, 'key' => key, 'purpose' => scalar(flags['purpose'].strip))
+  end
 when %w[flow init]
   key = ARGV[4].to_s
   abort '[env] 用法: env flow init <key> --purpose <用途>' unless key =~ KEY_RE
@@ -515,6 +703,12 @@ when %w[flow init]
   write_from_skeleton(flow_path(key), key, 'key' => key, 'purpose' => scalar(flags['purpose'].strip))
 when %w[flow plan]
   cmd_plan
+when %w[capability list]
+  cmd_capability_list
+when %w[capability show]
+  cmd_capability_show
+when %w[capability install]
+  cmd_capability_install
 else
-  abort "[env] 未知用法 #{KIND} #{mode}（check、source list|init、flow list|init|plan）"
+  abort "[env] 未知用法 #{KIND} #{mode}（check、source list|init、flow list|init|plan、capability list|show|install）"
 end

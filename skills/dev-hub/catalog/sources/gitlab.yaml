@@ -1,0 +1,37 @@
+key: gitlab
+purpose: 代码的远端仓库（GitLab）：通过 GitLab MCP 在线读代码、查合并请求、发起合并请求，推送用本机 git；每个代码库对应的仓库地址写在项目文件的 repos 里
+access:
+  entry: https://gitlab.yoyipay.com
+  credentials: 推送用本机 git 的 SSH 凭证；在线读写用 GitLab MCP，它的配置和访问令牌保存在 Trae 的 MCP 配置文件（~/Library/Application Support/Trae CN/User/mcp.json 里名为 GitLab 的服务），这里只写取用位置，不登记令牌；该服务配置里的 GITLAB_API_URL 取 https://gitlab.yoyipay.com/api/v4（写成 /api/v1 会被重定向到登录页，调用全部失败）
+operations: # GitLab MCP 的工具名在本会话里带 mcp_GitLab_ 前缀，用 ToolSearch 按名字加载；仓库用项目文件 repos 的 remote 路径（去掉 ssh 前缀和 .git，按 URL 编码，例如 yy-pay%2Fbusiness-solutions%2Fyijiaofei）
+  - name: push
+    desc: 把本地的提交推送到远端仓库的对应分支，用本机 git（GitLab MCP 不提供推送）。推送前先回显远端地址和分支，等用户确认后再执行
+    effect: write
+    invoke: agent
+    params: [项目, 代码库, 分支]
+    optional: no
+  - name: read-file
+    desc: 在线查看某个仓库的某个文件或某个提交的改动（本地没有这个仓库时用）。工具：get_file_contents（列目录用 get_repository_tree）、get_commit_diff
+    effect: read
+    invoke: agent
+    params: [项目, 代码库, 文件]
+    optional: yes
+  - name: read-mr
+    desc: 查看合并请求的列表、详情、改动文件和差异。工具：list_merge_requests、get_merge_request、get_merge_request_diffs
+    effect: read
+    invoke: agent
+    params: [项目, 代码库, 合并请求号]
+    optional: yes
+  - name: open-mr
+    desc: 发起合并请求，工具 create_merge_request。先回显源分支、目标分支和改动的文件，等用户确认后再创建
+    effect: write
+    invoke: agent
+    params: [项目, 代码库, 源分支, 目标分支]
+    optional: yes
+facts:
+  mcp_server:
+    desc: "在线读写用的 MCP 服务包。Trae MCP 市场默认装的 @modelcontextprotocol/server-gitlab 装了也启动不了（它的工具定义缺少 type: object，Trae 拉取工具列表时报 Invalid result for tools/list）"
+    value: npx -y @zereight/mcp-gitlab
+    verify: 在 Trae 的 MCP 面板看 GitLab 服务是否处于已连接状态
+verified: 2026-12-23 # GitLab MCP 的 health_check、whoami 调用成功；read-file 在 yijiaofei 上读 pom.xml 成功，read-mr 查到合并请求列表；推送在 2026-12-22 实际成功过；open-mr 没有发起过
+verify: env show yijiaofei repos

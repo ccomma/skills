@@ -1,0 +1,13 @@
+key: fix-code-issue
+purpose: 按定位到的根因修改代码并重新跑单元测试确认
+steps:
+  - name: 修改代码
+    skill: systematic-debugging
+    with: { 问题: 上一步报出来的编译错误、失败的测试，或定位到的 Bug 根因 }
+    do: 把根因和推荐方案（编译错误或失败的测试则给报告里的文件、行号、原因）交给 systematic-debugging，由它修改代码；修改不提交
+    confirm: no
+  - name: 重新跑单元测试确认
+    flow: unit-test
+    do: 展开子流程 unit-test 的步骤，按顺序执行；全部通过后回到调用它的流程继续
+verified: 2026-12-24
+verify: env flow plan fix-code-issue yijiaofei
