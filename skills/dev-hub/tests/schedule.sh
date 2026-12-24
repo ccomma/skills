@@ -35,11 +35,21 @@ t "capability install 输出验证命令" 'zentao auth status --verify' env_cli 
 t "来源文件已存在时 install 不覆盖" '已登记，保留原文件不改动' env_cli capability install zentao
 [ -f "$ENV_REG_ROOT/sources/zentao.yaml" ] && { pass=$((pass + 1)); echo "  ok   来源文件存在"; } || { fail=$((fail + 1)); echo "  FAIL 来源文件不存在"; }
 
+# 通知渠道能力：飞书来源要登记本人 open_id，微信可选
+t "capability list 列出 lark" 'lark.*来源未登记' env_cli capability list
+t "capability install lark 输出安装引导" 'npx @larksuite/cli@latest install' env_cli capability install lark
+t "capability install lark 要求登记 open_id" 'onBehalfOf\.openId' env_cli capability install lark
+t "capability install weixin 输出安装和登录引导" 'x weixin login' env_cli capability install weixin
+sed -i '' 's/value: 未核实/value: ou_0123456789abcdef0123456789abcdef/' "$ENV_REG_ROOT/sources/lark.yaml"
+t "open_id 是标识不是密钥，env check 不报明文" '^\[通过\]' env_cli check
+
 # 流程模板回落：本机没有 flows/，也能用内置 unit-test 生成计划
 mkdir -p "$T/app"
 env_cli init app --repo "$T/app" --purpose "测试项目" >/dev/null
 t "flow list 能看到内置 fix-bug" 'fix-bug.*内置模板' env_cli flow list
 t "flow plan 回落到内置 unit-test" '全部步骤就绪' env_cli flow plan unit-test app --env dev
+t "unit-test 模板：通过即继续，失败才停" '测试没有全部通过时停下' env_cli flow plan unit-test app --env dev
+t "write 操作不再一律等确认，按 policy.pause 判断" '是否停下按 index\.yaml 的 policy\.pause 判断' env_cli flow plan fix-bug app --env dev
 
 # 定时任务声明与校验
 t "schedule add 创建 dev 全自动声明" '已创建定时任务声明' env_cli schedule add auto-fix --flow fix-bug --project app --env dev --cron "0 9 * * 1-5" --timezone Asia/Shanghai --unattended allow-write
@@ -50,6 +60,7 @@ t "schedule list 显示未绑定" 'auto-fix.*未绑定' env_cli schedule list
 t "schedule prompt 包含项目和环境" '项目 app.*环境 dev' env_cli schedule prompt auto-fix
 t "schedule prompt 明确预授权写操作" '已预先授权的无人值守任务.*读写步骤' env_cli schedule prompt auto-fix
 t "schedule prompt 明确禁止递归创建定时任务" '不要在定时任务运行期间创建或复制其他定时任务' env_cli schedule prompt auto-fix
+t "schedule prompt 写明一路做完再汇报、只在底线上停" '一路做完再统一汇报，不逐项等确认.*policy\.pause.*不阻塞其他条目' sh -c 'bash "$1" schedule prompt auto-fix | tr "\n" " "' sh "$CLI"
 t "schedule plan-sync 输出 create 计划" '\[create\] auto-fix.*\[dev-hub\] auto-fix.*reuse_session=0' env_cli schedule plan-sync
 t "schedule bind 记录原生任务 ID" '已记录本机绑定：auto-fix → native-123' env_cli schedule bind auto-fix native-123
 t "schedule status 显示已绑定" 'auto-fix.*已绑定 native-123' env_cli schedule status

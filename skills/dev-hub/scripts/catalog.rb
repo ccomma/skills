@@ -250,7 +250,7 @@ def check_flow(path, name = File.basename(path, '.yaml'))
       op = operation_of(ref)[1]
       errs << "#{label} 的 optional 只能写 yes，而且只能加在引用操作的步骤上" if s.key?('optional') && !(s['optional'] == true || s['optional'].to_s == 'yes')
       unless s['confirm'].nil? || s['confirm'] == true || s['confirm'].to_s == 'yes'
-        errs << "#{label} 的 confirm 只能写 yes（在操作自带的确认规则上加严），不能放宽；确认规则由操作的 effect 决定，不写 confirm 时按它执行"
+        errs << "#{label} 的 confirm 只能写 yes（这一步一定停下等用户确认，比 index.yaml 的 policy.pause 多停一次），不能低于注册表底线；不写 confirm 时按操作的 effect 和 policy.pause 执行"
       end
       if s.key?('with')
         params = op['params'].is_a?(Array) ? op['params'] : []
@@ -259,7 +259,7 @@ def check_flow(path, name = File.basename(path, '.yaml'))
       end
     when 'skill'
       errs << "#{label} 的 skill 要写技能名" if s['skill'].to_s.strip.empty? || s['skill'].to_s.include?('未核实')
-      errs << "#{label} 是技能步骤，confirm 必写 yes 或 no（yes：有副作用，执行前先回显目标来源并等用户确认）" unless yes_no_ok?(s['confirm'])
+      errs << "#{label} 是技能步骤，confirm 必写 yes 或 no（yes：这一步一定停下等用户确认；no：是否停下按 index.yaml 的 policy.pause 判断）" unless yes_no_ok?(s['confirm'])
       errs << "#{label} 是技能步骤，不写 optional（本会话没有这个技能时自动跳过）" if s.key?('optional')
     when 'manual'
       errs << "#{label} 是人工步骤，manual 要写明让用户做什么或确认什么" if s['manual'].to_s.strip.empty? || s['manual'].to_s.include?('未核实')
@@ -402,7 +402,7 @@ def step_how(type, value, with)
   when 'skill'
     ["技能 #{value}", "由智能体调用该技能#{params}"]
   when 'manual'
-    ['人工', "执行到这里停下：#{value}；等用户完成或确认后再继续"]
+    ['人工', "执行到这里停下（流程自己加的暂停点）：#{value}；等用户完成或确认后再继续"]
   when 'flow'
     ["子流程 #{value}", nil]
   end
@@ -449,7 +449,13 @@ def cmd_plan
       next
     end
     if %w[skill manual].include?(type)
-      flag = type == 'skill' && confirm?(s['confirm']) ? '；有副作用，执行前先回显目标来源并等用户确认' : ''
+      flag = if type == 'skill' && confirm?(s['confirm'])
+               '；有副作用，执行前先回显目标来源，这一步一定停下等用户确认'
+             elsif type == 'skill'
+               '；是否停下按 index.yaml 的 policy.pause 判断'
+             else
+               ''
+             end
       puts "#{pad}#{no} #{s['name']}［#{tag}］#{how}#{flag}#{do_note}"
       next
     end
@@ -478,7 +484,13 @@ def cmd_plan
       how = ''
     end
     write = op && op['effect'] == 'write'
-    flag = (write || confirm?(s['confirm'])) ? '；有副作用，执行前先回显目标来源并等用户确认' : ''
+    flag = if confirm?(s['confirm'])
+             '；有副作用，执行前先回显目标来源，这一步一定停下等用户确认'
+           elsif write
+             '；有副作用，执行前先回显目标来源；是否停下按 index.yaml 的 policy.pause 判断'
+           else
+             ''
+           end
     puts "#{pad}#{no} #{s['name']}［#{skey}.#{oname}］#{status}；#{how}#{flag}#{optional ? '（可选操作，需要时才做）' : ''}#{do_note}"
     next if !ask && missing.empty?
     need = if !ask

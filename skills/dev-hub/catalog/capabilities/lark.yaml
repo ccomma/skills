@@ -1,0 +1,22 @@
+key: lark
+purpose: 飞书通知能力：准备 lark-cli 并登录，登记 lark 来源和本人的 open_id
+provides: lark
+detect: command -v lark-cli >/dev/null 2>&1
+steps:
+  - name: 判断是否需要单独安装
+    invoke: manual
+    do: 宿主 agent 自带飞书插件时（例如 Trae 的 lark 插件），lark-cli 和凭证都由插件提供，跳过后面两步安装和登录，直接做最后一步
+  - name: 安装 lark-cli
+    invoke: command
+    run: npx @larksuite/cli@latest install
+    do: 需要 Node.js；装完新开一个终端让 PATH 生效。步骤取自上游仓库 github.com/larksuite/cli 的 README，没有在干净环境里实测过
+    optional: yes
+  - name: 配置应用并登录
+    invoke: manual
+    do: 先运行 lark-cli config init 配置应用凭证（应用要在飞书开放平台创建一次），再运行 lark-cli auth login --recommend，让用户在浏览器完成授权；不在对话里收集密码或 token
+    optional: yes
+  - name: 登记本人的 open_id
+    invoke: manual
+    do: 运行 lark-cli whoami，把返回的 onBehalfOf.openId 写进 ~/.agents/env/sources/lark.yaml 里 facts 下 me.open_id 的 value，再运行 env check
+verify: lark-cli whoami
+source_template: catalog/sources/lark.yaml

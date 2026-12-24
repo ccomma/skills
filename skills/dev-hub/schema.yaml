@@ -148,7 +148,7 @@ source:
     - project_fields 列出由项目提供的键（例如流过滤、命名空间、库名）；不能包含 verified、verify、platform
     - "access 是访问方式：entry 是入口（一个地址，或按环境写 dev: / test:），credentials 是凭证取用方式（免鉴权时写明）"
     - operations 是操作清单，每个操作依次写 name、desc、effect、invoke、params、optional；invoke 是 command 时还要写 run，是 skill 时还要写 skill
-    - effect 写 read（只读）、write（会改动数据）或 seed（造测试数据）；流程引用 write 的操作时自动要求等用户确认，只能加严，不能放宽；seed 不自动要求确认，流程里需要时用 confirm: yes 加严
+    - effect 写 read（只读）、write（会改动数据）或 seed（造测试数据）；引用 write 的操作时计划里标出有副作用，是否停下等用户按 index.yaml 的 policy.pause 判断（流程只能多停，不能低于底线）；流程需要某一步一定停下时用 confirm: yes
     - invoke 写 agent（由智能体用自己的工具完成）、skill（调用 skill 指定的技能）或 command（执行 run 这条命令，参数用 <参数名> 占位）
     - params 列出需要传入的参数名；run 里出现的 <参数名> 都要在 params 里
     - "facts 是来源特有的事实：名称 → { desc: 用途说明, value: 取值, verify: 核实方式 }；没有时写 {}"
@@ -174,14 +174,14 @@ flow:
   # 每一步的第二个键决定这一步的类型（四选一），其余键依次为 with、do、confirm、optional（都是可选，没有时不写）
   step_types:
     uses: 来源操作  # 值写 <来源 key>.<操作名>（sources/<key>.yaml 的 operations 里的一项）；是否要确认由操作的 effect 决定
-    skill: 技能     # 值是技能名；confirm 必写：yes 表示有副作用，执行前先回显目标来源并等用户确认
-    manual: 人工    # 值写给用户的说明；流程走到这里停下，等用户完成或确认后再继续
+    skill: 技能     # 值是技能名；confirm 必写：yes 表示这一步一定停下等用户确认（比 index.yaml 的 policy.pause 多停一次），no 表示是否停下按 policy.pause 判断
+    manual: 人工    # 值写给用户的说明；流程走到这里停下，等用户完成或确认后再继续；它是流程自己加的暂停点
     flow: 子流程    # 值是另一个流程的 key（flows/<key>.yaml）；计划命令把它的步骤原样展开在这一步下面；不能调用自己，流程之间循环调用会在 env check 时报错
   rules:
     - 顺序固定为 name、类型键、with、do、confirm、optional；后面四个没有时不写
     - "with 是传给操作或技能的参数（参数: 值）；来源操作的参数名只能取该操作 params 里列出的"
     - do 是补充说明（注意什么、参数从哪里来），不重复写命令：命令在来源文件的操作里
-    - uses 步骤的 confirm 只能写 yes，表示在操作自带的确认规则上加严；写 no 或省略时按操作的 effect 执行
+    - uses 步骤的 confirm 只能写 yes，表示这一步一定停下等用户确认（比 index.yaml 的 policy.pause 多停一次）；省略时按操作的 effect 和 policy.pause 执行
     - "uses 步骤可以加 optional: yes，表示这个操作在本流程里需要时才做；操作自己标了 optional: yes、或步骤加了 optional: yes 时，项目没有绑定这个来源的步骤会被计划命令跳过"
     - skill 步骤在本会话没有这个技能时跳过
   skeleton: |

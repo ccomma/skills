@@ -1,5 +1,5 @@
 key: fix-code-issue
-purpose: 按定位到的根因修改代码并重新跑单元测试确认
+purpose: 按定位到的根因修改代码并重新跑单元测试确认；单元测试没有全部通过时停下
 steps:
   - name: 修改代码
     skill: systematic-debugging
@@ -8,6 +8,6 @@ steps:
     confirm: no
   - name: 重新跑单元测试确认
     flow: unit-test
-    do: 展开子流程 unit-test 的步骤，按顺序执行；全部通过后回到调用它的流程继续
+    do: 展开子流程 unit-test 的步骤，按顺序执行；全部通过后回到调用它的流程继续，没有全部通过时在子流程里停下
 verified: 2026-12-24
 verify: env flow plan fix-code-issue yijiaofei

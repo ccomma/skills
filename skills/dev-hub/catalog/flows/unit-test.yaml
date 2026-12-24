@@ -1,13 +1,13 @@
 key: unit-test
-purpose: 在本地跑一遍单元测试，把结果交给用户决定下一步
+purpose: 在本地跑一遍单元测试：全部通过就继续，有失败或未能完成的项时停下
 steps:
   - name: 跑单元测试
     skill: auto-test
     with: { 范围: 全部单元测试 }
-    do: 用 env show <项目 key> 取仓库路径，调用 auto-test，由它认框架、执行、读结果
+    do: 用 env show <项目 key> 取仓库路径，调用 auto-test，由它认框架、执行、读结果；把 auto-test 的报告原样回显
     confirm: no
-  - name: 等用户决定失败项怎么处理
-    manual: 测试结果已回显；全部通过时直接回复继续；有失败或未能完成的项时请决定是否修复，回复后继续
-    do: 把 auto-test 的报告原样回显给用户；作为子流程时，用户回复后回到调用它的流程继续
-verified: 2026-12-22
+  - name: 测试没有全部通过时停下
+    manual: 单元测试有失败或未能完成的项，流程在这里停下；请看过报告后决定怎么处理，回复后继续
+    do: 全部通过时不经过这一步，回到调用它的流程继续。有失败或未能完成的项属于运行失败（见 index.yaml 的 policy.rules）：不自动重试，把 auto-test 的报告和涉及的文件写进汇报；作为修复流程的子流程时，已经写在代码里的改动按上层流程的规定处理（存成补丁并还原工作区，或留在工作区等用户回复）
+verified: 2026-12-24
 verify: env flow plan unit-test yijiaofei

@@ -1,0 +1,27 @@
+key: lark
+purpose: 飞书通知：核对本人身份后给本人发消息；只用于定时运行的结果通知，交互会话不发送
+access: # 访问方式：entry 是入口，credentials 是凭证取用方式
+  entry: 命令行工具 lark-cli；没有这个命令时按 env capability install lark 输出的步骤安装
+  credentials: 宿主 agent 自带飞书插件时（例如 Trae 的 lark 插件）lark-cli 和凭证由插件提供，不需要单独登录；独立安装时用 lark-cli auth login --recommend 登录，凭证由 lark-cli 保存在本机，不写进注册表
+operations: # 操作清单，写法见 schema.yaml 的 source.rules
+  - name: whoami
+    desc: 核对本人身份：返回的 onBehalfOf.openId 必须等于 facts 里登记的 me.open_id；取不到或不一致时不发送，把情况写进汇报
+    effect: read
+    invoke: command
+    run: lark-cli whoami
+    params: []
+    optional: no
+  - name: send-text
+    desc: 给本人发一条文字消息；发送前先做 whoami 核对，open_id 用核对通过的值
+    effect: write
+    invoke: command
+    run: lark-cli im +messages-send --user-id <open_id> --as user --text "<内容>"
+    params: [open_id, 内容]
+    optional: no
+facts: # 来源特有的事实：名称 → { desc: 用途说明, value: 取值, verify: 核实方式 }
+  me.open_id:
+    desc: 本人的飞书 open_id；发送前和 lark-cli whoami 的结果核对
+    value: 未核实
+    verify: lark-cli whoami
+verified: 2026-12-24（whoami 核对和发送已在 Trae 下实测；独立安装的步骤取自上游仓库 github.com/larksuite/cli 的 README，没有在干净环境里实测）
+verify: lark-cli whoami

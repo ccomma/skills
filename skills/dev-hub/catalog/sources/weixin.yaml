@@ -1,0 +1,20 @@
+key: weixin
+purpose: 微信通知：给本人发一条简短提醒（只发「等你确认」「失败」两类）；没有安装或没有登录时跳过，不中断流程
+access: # 访问方式：entry 是入口，credentials 是凭证取用方式
+  entry: x-cmd 的 weixin 模块（命令 x weixin）；没有 x 命令时按 env capability install weixin 输出的步骤安装
+  credentials: 首次使用在交互终端运行 x weixin login 扫码登录，凭证由 x-cmd 保存在本机，不写进注册表
+operations: # 操作清单，写法见 schema.yaml 的 source.rules
+  - name: send-text
+    desc: 给本人发一条简短文字（写明条目号和需要用户做什么）；x 命令不存在、没有登录或发送失败时跳过，在汇报里写一行「微信未发送」和原因，不中断流程
+    effect: write
+    invoke: command
+    run: x weixin send --text "<内容>"
+    params: [内容]
+    optional: yes
+facts: # 来源特有的事实：名称 → { desc: 用途说明, value: 取值, verify: 核实方式 }
+  service_note:
+    desc: 微信机器人的服务条款写明腾讯有权随时中断服务，所以微信只作补充提醒渠道，完整汇报走飞书
+    value: 命令和登录方式已对照 x-cmd 官方文档（x-cmd.com/mod/weixin）
+    verify: x weixin send --text "dev-hub 微信通知测试"
+verified: 2026-12-24（命令对照 x-cmd 官方文档核实；本机没有安装 x-cmd，没有实际发送过）
+verify: x weixin send --text "dev-hub 微信通知测试"

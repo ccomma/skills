@@ -33,17 +33,30 @@ version: 1
 # 项目自己专用的方式写在项目文件里（日志 kind: command；部署 mode: file-sync / command）。
 
 policy:
-  # 项目文件里的 usage 可以放宽这两张清单（例如纯造数类的项目），冲突时以项目文件为准。
-  # 默认直接做，不需要确认
+  # 全部流程默认一路做完再统一汇报，不逐项等确认；只在命中 pause、运行失败时停下（规则见技能说明）。
+  # 流程和 AI 的判断只能比这里的底线多停，不能低于它；项目文件里的 usage 只能补充这个项目要多停的情况。
+  # 直接做，不需要确认
   auto:
-    - 读注册表、env show / logs / health / open、只读查库、跑测试、本地改动
-  # 必须先回显目标并等用户确认
-  confirm:
-    - git commit / push
-    - 部署到共享环境（dev / test）
-    - 写库、DDL、补数
-    - 触碰生产
-    - 归因不确定，或注册表里目标不唯一
+    - 读注册表、env show / logs / health / open、只读查库、跑测试
+    - 本地改动、代码审查、提交、推送
+    - 部署到 dev（定时运行时要求定时声明是 allow-write）
+    - dev、test 上造数和改数据（难以重建的数据和支付账户相关数据不碰）
+  # 暂停底线，命中任何一条就停下等用户确认
+  pause:
+    - Bug 的 severity 或 pri 是 1、2
+    - 改动涉及金额、结算、事务、并发、权限、表结构、配置项；改动的文件超过 5 个；或跨 2 个以上业务模块
+    - 根因不确定，或复现不出来
+    - 拒绝 Bug，或需要用户指定负责人的转派
+    - 需要写库或改数据（dev、test 上的造数和改数据除外）；难以重建的数据和支付账户相关数据
+    - 部署目标是 test 或更高的环境；触碰生产
+    - AI 自己拿不准
+  # 停下和汇报的规则
+  rules:
+    - AI 另按这些信号判断要不要多停：是否阻塞上线、是否是回归问题、影响范围、是否涉及资金或客户数据、改动规模、删代码或改接口、改配置、没有测试覆盖、改到不熟悉的公共代码；只能多停，拿不准就停
+    - 运行失败（单元测试、代码审查、构建、部署、自动复核不通过）一律停下：同一次运行不自动重试，已推送的提交不自动回滚，失败证据写进汇报
+    - 停下的条目不阻塞同一次运行里的其他条目
+    - 停下时已经写了代码的，把改动存成补丁并还原工作区（只还原这次改动过的文件）；用户确认后从补丁继续，不重复实现
+    - 汇报里对每个处理过的条目写明停或没停，以及依据是哪一条
 
 projects:
 EOF
@@ -85,7 +98,7 @@ usage() {
   env schedule bind <key> <native_id> | unbind <key> | plan-sync | status
                                               记录/移除本机原生定时任务 ID；输出原生定时同步计划；查看绑定状态
   env db <project> '<只读 SQL>'             用项目 db 段登记的地址、账号和密码取用命令查库（只读）
-  env db <project> --confirm '<SQL>'        写库：调用前必须已向用户回显目标和 SQL 并得到确认
+  env db <project> --confirm '<SQL>'        写库：调用前必须已向用户回显目标和 SQL；命中 index.yaml 的 policy.pause 时要先得到用户确认
 EOF
 }
 
@@ -114,7 +127,7 @@ need() {
 utc_now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 # 用项目 db 段登记的地址、账号和「密码取用命令」执行 SQL。默认只允许只读语句；
-# --confirm 才允许写库：调用前必须已向用户回显目标和 SQL 并得到确认（index.yaml 的 policy.confirm）
+# --confirm 才允许写库：调用前必须已向用户回显目标和 SQL；写库命中 index.yaml 的 policy.pause（dev、test 上约定的造数改数据除外），要先得到用户确认
 cmd_db() {
   local project="${1:-}" confirm=0 env_name="" sql="" json envs host port database account password_cmd pw v
   shift $(( $# > 0 ? 1 : 0 ))
@@ -278,6 +291,8 @@ cmd_check() {
     ruby "$SELF_DIR/registry.rb" "$REG_ROOT" "$SCHEMA" check || a=$?
     ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" check || b=$?
     ruby "$SELF_DIR/schedule.rb" "$REG_ROOT" "$SCHEMA" check || c=$?
+    # 内置能力的 CLI 没装好（例如可选的通知渠道）只提示，不算不合规
+    ruby "$SELF_DIR/catalog.rb" "$REG_ROOT" "$SCHEMA" capability list | awk -F'\t' '$3 == "CLI 未就绪" {print "[提示] 可选能力 " $1 " 未就绪（" $2 "）：安装和登录步骤见 env capability install " $1}'
     [ "$a" -eq 0 ] && [ "$b" -eq 0 ] && [ "$c" -eq 0 ]
     return
   fi

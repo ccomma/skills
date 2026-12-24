@@ -17,11 +17,26 @@ description: 项目、环境与流程的连接入口，环境事实先查本地�
 ## 新电脑、新 agent 接入顺序
 
 1. 运行 `env doctor`，看本机还缺什么来源、流程、能力、定时任务绑定。
-2. 缺能力时运行 `env capability list` 找配方，再运行 `env capability install <key>`；按输出的步骤在当前会话执行：需要 `skill` 的就调用对应技能，需要 `command` 的就在本机执行，需要登录的让用户在浏览器完成，不要收集密码或 token。完成后运行输出里的验证命令，并运行 `env check`。
+2. 缺能力时运行 `env capability list` 找配方，再运行 `env capability install <key>`；按输出的步骤在当前会话执行：需要 `skill` 的就调用对应技能，需要 `command` 的就在本机执行，需要登录的让用户在浏览器完成，不要收集密码或 token。完成后运行输出里的验证命令，并运行 `env check`。通知渠道（飞书 `lark`、微信 `weixin`）也是来源，同样用 `env capability install` 取安装和登录引导；飞书要把本人的 open_id 登记进来源文件。
 3. 用户根据自己的域登记项目：`env init <项目> --repo <目录> --purpose <用途>`，再按需补环境事实段。
 4. 用 `env flow plan <流程> <项目> --env <环境>` 检查缺口，按提示补来源或能力；全部就绪后再执行流程或添加定时任务。
 
 能力配方由技能目录维护；内置目录没有的能力，按「遇到没有现成流程的场景」探查后，用 `env source init` 登记来源，并可作为新的 `catalog/capabilities/<key>.yaml` 沉淀（改内置目录前先看交接文档）。
+
+## 一路做完再汇报：只在底线上停
+
+全部流程（交互会话和定时运行同一标准）默认一路做完再统一汇报：分析、改代码、测试、提交、推送、代码审查、部署、复核、回写或转派按流程连续做完，不逐项等确认；每个有副作用的步骤做之前先回显「目标来自哪个文件哪一条」。只在下面两种情况停下等用户：
+
+1. **命中暂停底线**：`~/.agents/env/index.yaml` 的 `policy.pause`（七条，只写在这一处，条目以那里为准）。流程文件里的人工步骤和 `confirm: yes` 的步骤是流程自己加的暂停点，同样要停。
+2. **运行失败**：单元测试、代码审查、构建、部署、自动复核不通过，一律停下；同一次运行不自动重试，已推送的提交不自动回滚，失败证据写进汇报。
+
+除底线外，AI 另按 `policy.rules` 里的信号判断要不要多停，只能多停、不能低于底线，拿不准就停。
+
+停下之后：
+
+- 停下的条目不阻塞同一次运行里的其他条目，全部跑完后统一汇报；汇报里对每个处理过的条目写明停或没停、依据是哪一条。
+- 停下时已经写了代码的，把改动存成补丁并还原工作区（只还原这次改动过的文件）；用户确认后从补丁继续，不重复实现。补丁和等确认的记录放在哪里，由具体流程写明（定时处理 Bug 的流程见 `flows/fix-bug-all.yaml`）。
+- 定时运行的结果通知走飞书来源 `lark`（`sources/lark.yaml`）：发送前用 `lark.whoami` 核对登记的 open_id，核对不上就不发。微信来源 `weixin` 是可选渠道，只发「等你确认」「失败」两类提醒，没安装或没登录时跳过，并在汇报里写「微信未发送」。交互会话不发送。
 
 ## 定时自动执行（原生定时）
 
@@ -37,7 +52,7 @@ description: 项目、环境与流程的连接入口，环境事实先查本地�
 3. 创建成功后运行 `env schedule bind <key> <native_id>`，把返回的任务 ID 记录到本机。
 4. 新电脑或新 agent：先 `env schedule plan-sync`，按输出的 `[create]` / `[pause]` / `[check]` 调用原生定时的对应动作，再 `env schedule bind` 记录新的本机 ID。禁用声明用 `env schedule remove` 或 `env schedule add --disabled`，删除原生任务必须用原生工具的 delete。
 5. 无人值守规则：
-   - `allow-write` 表示用户在创建定时任务时已预先授权流程里的读写步骤；仍必须按流程执行，`manual` 人工步骤、测试/CR/部署/页面验证失败、或超出流程范围的判断都要停下，把证据和待处理事项作为最终结果通知用户。
+   - `allow-write` 表示用户在创建定时任务时已预先授权流程里的读写步骤；运行方式和交互会话相同（见「一路做完再汇报」）：一路做完再统一汇报，只在命中 `policy.pause`、走到流程里的人工步骤、运行失败或需要超出流程范围的判断时停下；停下的条目不阻塞其他条目，把证据和待处理事项写进最终汇报。
    - 生产环境（`prod` / `production` / `prd`）禁止自动写操作；`env schedule add/check` 会拒绝生产环境的 `allow-write`，`prompt` 也会再次声明。
    - 定时运行期间禁止创建或复制其他定时任务；同一任务不重入，写操作前按流程做幂等回查；失败不要强行回写成功状态。
    - `env schedule status` 只反映本机绑定记录，实际原生任务状态用原生定时的 list/get 核对。
@@ -59,10 +74,10 @@ description: 项目、环境与流程的连接入口，环境事实先查本地�
 | `env capability list` / `env capability show <key>` / `env capability install <key>` | 查看内置能力配方；`install` 会检查 detect、在本机没有时从内置模板补齐来源文件，并输出 agent 在当前会话按序执行的安装/登录步骤和验证命令 |
 | `env schedule add <key> --flow <流程> --project <项目> --env <环境> --cron "<5段cron>" --timezone <时区> --unattended <策略> [--purpose <用途>] [--params k=v,...] [--disabled]` | 新建定时任务声明（`schedules/<key>.yaml`）；`unattended` 为 `notify-only` / `read-only` / `allow-write`，生产环境禁止 `allow-write` |
 | `env schedule list` / `env schedule show <key>` / `env schedule check [key]` / `env schedule remove <key>` | 查看、校验、删除定时任务声明；`env check` 会自动校验全部定时任务 |
-| `env schedule prompt <key>` | 生成交给原生定时任务的 `message`（不含时间和时区）；`allow-write` 会写明预授权读写步骤和失败停止规则 |
+| `env schedule prompt <key>` | 生成交给原生定时任务的 `message`（不含时间和时区）；`allow-write` 会写明预授权读写步骤和运行方式（一路做完再汇报、只在底线上停） |
 | `env schedule bind <key> <native_id>` / `env schedule unbind <key>` / `env schedule plan-sync` / `env schedule status` | 记录或移除本机原生定时任务 ID；输出 create/update/pause 的同步计划；查看已启用和绑定状态 |
 | `env db <项目> [--env dev\|test] '<只读 SQL>'` | 用项目 `db` 段登记的地址、账号和密码取用命令查库，只允许 `SELECT` / `SHOW` / `DESCRIBE` / `EXPLAIN`；项目按环境登记地址（`db.envs.<环境>`）时必须带 `--env` |
-| `env db <项目> --env <环境> --confirm '<SQL>'` | 写库；调用前必须已按铁律 3 向用户回显目标和 SQL 并得到确认 |
+| `env db <项目> --env <环境> --confirm '<SQL>'` | 写库；调用前必须已向用户回显目标和 SQL；写库命中 `policy.pause`，要先得到用户确认（dev、test 上约定的造数改数据除外） |
 | `env show <项目> [点号路径]` | 打印项目注册表原文，或某一条的值 |
 | `env open <项目> [--launch]` | 入口地址与登录方式；`--launch` 用浏览器打开 |
 | `env logs <项目> [--env dev\|test] [--minutes 30] [--limit 200] [--pretty] [--all-services] '<查询条件>'` | 查平台日志；`--env` 不写时默认查 test，要查 dev 必须显式传；流过滤和按服务过滤（`logs.platform.per_service`，已核实时）由 CLI 自动带上，`--all-services` 取消按服务过滤。查询条件用日志平台自己的语法写（VictoriaLogs 例如 `level:error`），`'*'` 表示全部；最多返回 `--limit` 条，条数等于上限说明被截断了 |
@@ -84,7 +99,7 @@ CLI 只做三件事——读注册表、把模板里的 `{{name}}` 换成注册�
 
 1. **目标只从注册表拿。** 主机、路径、账号、分支、项目名一律用 `env show` 取，不写进命令，也不凭记忆补。
 2. **「未核实」先核实再用。** CLI 报「未核实」时，先执行该条的 `verify` 核实并回写注册表，不要绕过，也不要把没核实的值改成已核实。
-3. **有副作用的动作先回显、再等确认。** `~/.agents/env/index.yaml` 的 `policy.confirm` 列出的动作（提交、推送、部署到共享环境、写库等），执行前先说出「目标来自 `projects/<项目>.yaml` 的哪一条」，等用户确认后再执行；`policy.auto` 里的直接做。流程里引用会改动数据的操作（来源文件里 `effect: write`）时，`env flow plan` 会自动标出要确认，流程里只能加严，不能放宽。
+3. **一路做完再汇报，只在底线上停。** `~/.agents/env/index.yaml` 的 `policy` 是确认规则的唯一来源：`policy.auto` 里的直接做；命中 `policy.pause`（暂停底线）或运行失败时停下等用户确认。有副作用的动作（提交、推送、部署、写库等）执行前先说出「目标来自 `projects/<项目>.yaml` 的哪一条」，然后按 `policy.pause` 判断是否停下。流程和 AI 的判断只能比底线多停，不能低于底线；流程里的人工步骤和 `confirm: yes` 的步骤是流程自己加的暂停点。规则细节见「一路做完再汇报」。
 4. **凭证只写取用方式。** 密钥文件名、钥匙串条目名、用户名可以写；密码、私钥、token 不进任何文件，也不出现在回复里。
 5. **改了注册表、来源文件或 CLI 就验证。** 运行 `env check`；再重跑 `env health`、`env show`、`env logs`、`env deploy`（不带 `--confirm`）。改了来源文件里的命令模板或 CLI 时，还要用 `ruby -ryaml` 解析全部 YAML、用 `bash -n` 检查 CLI。
 
@@ -145,7 +160,7 @@ CLI 只做三件事——读注册表、把模板里的 `{{name}}` 换成注册�
 |---|---|---|
 | 引用来源的操作 | `uses: <来源 key>.<操作名>` | 按 `env flow plan` 打印的执行方式做：`invoke: command` 运行打印的命令，参数取 `with` 里的值；`invoke: skill` 调用该技能；`invoke: agent` 按操作的说明自己完成 |
 | 调用技能 | `skill: <技能名>` | 用 Skill 工具调用该技能，把 `with` 里的参数传给它（没有参数时不写 `with`） |
-| 人工步骤 | `manual: <让用户做什么或确认什么>` | 走到这里停下，把前面的结果回显给用户，等用户完成或确认后再继续 |
+| 人工步骤 | `manual: <让用户做什么或确认什么>` | 流程自己加的暂停点：走到这里停下，把前面的结果回显给用户，等用户完成或确认后再继续；定时运行时只停当前条目，不阻塞其他条目 |
 | 子流程步骤 | `flow: <流程 key>` | 把子流程的步骤按顺序展开在这一步下面执行 |
 
 - 环境无关的步骤（单元测试、代码审查等）和环境相关的步骤（查日志、部署）可以排在同一条流程里。
@@ -154,7 +169,7 @@ CLI 只做三件事——读注册表、把模板里的 `{{name}}` 换成注册�
 - 技能步骤只写技能名和参数，不复制技能内容。该用哪个技能先看本会话可用的技能列表，有合适的直接用；没有合适的再向用户确认是否另写一个。
 - 环境事实（仓库路径、环境名、目标地址）仍按铁律 1 用 `env show` 取，不写进流程文件。
 - 流程可以调用流程：`flow` 指向另一个流程，`env flow plan` 会把子流程的步骤展开列出（步骤号形如 `2.1.`）。发现问题的流程和修复问题的流程分开写，修复流程的最后用子流程步骤重新验证，需要时再用一个更大的流程把它们串起来。流程不能调用自己，两个流程也不能互相调用，`env check` 会把循环调用报出来。
-- **确认规则跟着操作走。** `effect: write` 的操作在计划里自动标「有副作用，执行前先回显目标来源并等用户确认」，流程里只能加严（`confirm: yes`），不能放宽。`effect: seed`（造测试数据，按约定可以直接做）不自动要求确认，流程里需要时用 `confirm: yes` 加严。技能步骤必写 `confirm`（`yes` 表示有副作用，执行前按铁律 3 说出目标来自项目文件的哪一条、等用户确认后再做；`no` 表示没有）；引用操作的步骤 `confirm` 只能写 `yes`；人工步骤和子流程步骤不写 `confirm`。
+- **确认规则跟着操作走。** `effect: write` 的操作在计划里标「有副作用」，执行前先回显目标来源，是否停下按铁律 3 用 `index.yaml` 的 `policy.pause` 判断；流程只能多停（`confirm: yes`），不能低于底线。`effect: seed`（造测试数据，在 dev、test 上可以直接做）不自动要求停下。技能步骤必写 `confirm`（`yes` 表示这一步无论是否命中底线都要停下等用户确认；`no` 表示按 `policy.pause` 判断）；引用操作的步骤 `confirm` 只能写 `yes`；人工步骤和子流程步骤不写 `confirm`。
 - **`optional: yes`**：技能步骤表示本会话没有这个技能时跳过；引用操作的步骤表示这个操作在本流程里需要时才做，项目没有绑定来源时跳过（操作自己标了 `optional: yes` 的，在所有流程里都是这样）。人工步骤和子流程步骤不写 `optional`。
 
 ## 建流程的规则
@@ -164,7 +179,7 @@ CLI 只做三件事——读注册表、把模板里的 `{{name}}` 换成注册�
 1. 什么时候用；
 2. 需要用户提供什么（Bug 号、环境名等）；
 3. 每一步做什么（每一步要能落到一个来源的操作、一个技能、一次人工确认或另一条流程上）；
-4. 在哪里停下来等用户。
+4. 在哪里停下来等用户：只在命中 `policy.pause`、运行失败或流程自己要停的地方写人工步骤，不逐项等确认。
 
 四项齐了才生成流程，并且必须在一个真实项目上跑过 `env flow plan`，把结果给用户看，才算建好。
 

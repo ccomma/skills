@@ -39,8 +39,10 @@ def each_scalar(value, path, &block)
 end
 
 # 疑似明文密钥：不含空白、长度不小于 8、同时含字母和数字的值（取用方式的说明里都有空格或中文，不会命中）
+# 飞书 open_id（ou_ / on_ / oc_ 开头，后面是 32 位小写十六进制）是标识，不是凭证，不算
 def secret_like?(value)
   return false unless value.is_a?(String)
+  return false if value =~ /\A(?:ou|on|oc)_[0-9a-f]{32}\z/
   return true if value.include?('-----BEGIN')
   value !~ /\s/ && value.length >= 8 && value =~ /[A-Za-z]/ && value =~ /\d/
 end

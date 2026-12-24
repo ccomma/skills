@@ -1,0 +1,18 @@
+key: weixin
+purpose: 微信通知能力：安装 x-cmd 并扫码登录，登记 weixin 来源；可选，没有安装也能跑流程
+provides: weixin
+detect: command -v x >/dev/null 2>&1
+steps:
+  - name: 安装 x-cmd
+    invoke: command
+    run: eval "$(curl https://get.x-cmd.com)"
+    do: 装完新开一个终端让 PATH 生效。安装方式取自 x-cmd 官方文档，本机没有实测过
+  - name: 扫码登录微信
+    invoke: manual
+    do: 在交互终端运行 x weixin login，让用户用微信扫码；凭证由 x-cmd 保存在本机，不在对话里收集 token
+  - name: 发一条测试消息
+    invoke: command
+    run: x weixin send --text "dev-hub 微信通知测试"
+    do: 发送成功说明可用；失败时流程里会跳过微信，并在汇报里写「微信未发送」
+verify: x weixin send --text "dev-hub 微信通知测试"
+source_template: catalog/sources/weixin.yaml
