@@ -250,8 +250,9 @@ def main():
             c = cells(line)
             if '里程碑' in part and len(c) == 4 and '当天的任务完成' in c[1]:
                 m = re.search(r'（(\d+) 项）', c[1])
-                if m and int(m.group(1)) != len(re.findall(r'\d+\.\d+[a-z]?', c[2])):
-                    add(f'排期矩阵里程碑 {c[0]} 写「{m.group(0)}」，同一行「包含的任务」里列了 {len(re.findall(r"\d+\.\d+[a-z]?", c[2]))} 个')
+                task_count = len(re.findall(r'\d+\.\d+[a-z]?', c[2]))
+                if m and int(m.group(1)) != task_count:
+                    add(f'排期矩阵里程碑 {c[0]} 写「{m.group(0)}」，同一行「包含的任务」里列了 {task_count} 个')
     pending_lines = read(paths.get('待确认清单'))
     if pending_lines and '待确认清单' in index:
         pending, order = parse_pending(pending_lines)

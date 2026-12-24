@@ -7,7 +7,7 @@
 检查六类问题：
     1. 状态的取值，以及「受阻」的行有没有写原因
     2. 日期的写法，以及是否排在不工作的日期、没有登记的周末
-    3. 预计工时的写法，以及每天合计是否超过当天可投入的小时数
+    3. 预计工时的写法、跨日分配合计，以及每天合计是否超过当天可投入的小时数
     4. 依赖的任务是否在矩阵里，并且排在它前面
     5. 任务编号是否重复
     6. 是否有任务排到截止日期之后
@@ -90,6 +90,34 @@ def parse(path):
     return basis, header or REQUIRED, rows, problems
 
 
+def allocations(date_text, hours):
+    """单日沿用原日期写法；跨日逐日填工时，任务编号与总工时不变。"""
+    if not re.search(r'[；;]|小时', date_text):
+        m = DATE_RE.match(date_text)
+        if not m:
+            raise ValueError(f'日期应以 YYYY-MM-DD 开头，现在是「{date_text}」')
+        result = [(m.group(), hours)]
+    else:
+        result = []
+        for item in re.split(r'[；;]', date_text):
+            m = re.fullmatch(r'(\d{4}-\d{2}-\d{2})\s+(\d+(?:\.\d+)?)\s*小时', item.strip())
+            if not m or float(m.group(2)) <= 0:
+                raise ValueError('跨日日期应逐日写成「YYYY-MM-DD N 小时」，用分号分隔，工时须大于 0')
+            result.append((m.group(1), float(m.group(2))))
+        days = [day for day, _ in result]
+        if days != sorted(set(days)):
+            raise ValueError('跨日日期必须按日期递增且不能重复')
+        total = sum(amount for _, amount in result)
+        if hours is not None and abs(total - hours) > 1e-9:
+            raise ValueError(f'跨日分配合计 {total:g} 小时，与预计工时 {hours:g} 小时不一致')
+    for day, _ in result:
+        try:
+            datetime.date.fromisoformat(day)
+        except ValueError:
+            raise ValueError(f'「{day}」不是有效的日期') from None
+    return result
+
+
 def check(basis, rows, problems):
     """逐行检查，把发现的问题加到 problems 里。"""
     off = set(DATE_RE.findall(basis.get('不工作的日期', '')))
@@ -99,7 +127,8 @@ def check(basis, rows, problems):
     deadline = (DATE_RE.search(basis.get('截止日期', '')) or [None])[0]
     ids = {}
     per_day = {}
-    last_date = ''
+    last_start = last_date = ''
+    spans = {}
     for n, row in enumerate(rows, 1):
         tag = f'第 {n} 行（{row.get("任务编号") or "没有编号"}）'
         if not row['任务编号']:
@@ -112,30 +141,31 @@ def check(basis, rows, problems):
             problems.append(f'{tag}：状态只能是「{"」「".join(STATUSES)}」，现在是「{row["状态"]}」')
         elif row['状态'] == '受阻' and not row['备注']:
             problems.append(f'{tag}：状态是「受阻」，备注里要写原因')
-        m = DATE_RE.match(row['日期'])
-        if not m:
-            problems.append(f'{tag}：日期应以 YYYY-MM-DD 开头，现在是「{row["日期"]}」')
-            continue
-        try:
-            date = datetime.date.fromisoformat(m.group())
-        except ValueError:
-            problems.append(f'{tag}：「{m.group()}」不是有效的日期')
-            continue
-        if date.strftime('%w') in ('0', '6') and m.group() not in per_day_cap:
-            problems.append(f'{tag}：{m.group()} 是周末，要在这天排任务，先在排期依据里写「当日可投入：{m.group()} N 小时」')
-        if m.group() in off:
-            problems.append(f'{tag}：{m.group()} 是不工作的日期')
-        if m.group() < last_date:
-            problems.append(f'{tag}：日期 {m.group()} 早于上一行的 {last_date}，矩阵要按日期从小到大排列')
-        last_date = max(last_date, m.group())
         if row['优先级'] not in ('P0', 'P1', 'P2'):
             problems.append(f'{tag}：优先级只能是 P0、P1、P2，现在是「{row["优先级"]}」')
         hours_text = re.fullmatch(r'(\d+(?:\.\d+)?)\s*小时', row['预计工时'])
         hours = float(hours_text.group(1)) if hours_text else None
         if hours is None:
             problems.append(f'{tag}：预计工时要写数字加「小时」，例如「4 小时」，现在是「{row["预计工时"]}」')
-        else:
-            per_day[m.group()] = per_day.get(m.group(), 0) + hours
+        try:
+            distribution = allocations(row['日期'], hours)
+        except ValueError as exc:
+            problems.append(f'{tag}：{exc}')
+            continue
+        first, last = distribution[0][0], distribution[-1][0]
+        if first < last_start:
+            problems.append(f'{tag}：日期 {first} 早于上一行的 {last_start}，矩阵要按开始日期从小到大排列')
+        last_start = max(last_start, first)
+        last_date = max(last_date, last)
+        spans[row['任务编号']] = (first, last)
+        for day, amount in distribution:
+            date = datetime.date.fromisoformat(day)
+            if date.strftime('%w') in ('0', '6') and day not in per_day_cap:
+                problems.append(f'{tag}：{day} 是周末，要在这天排任务，先在排期依据里写「当日可投入：{day} N 小时」')
+            if day in off:
+                problems.append(f'{tag}：{day} 是不工作的日期')
+            if amount is not None:
+                per_day[day] = per_day.get(day, 0) + amount
         if not row['验收条件']:
             problems.append(f'{tag}：没有填写验收条件')
     for dep_row in rows:
@@ -146,6 +176,8 @@ def check(basis, rows, problems):
                 problems.append(f'第 {ids.get(dep_row["任务编号"], "?")} 行（{dep_row["任务编号"]}）：依赖的任务 {dep} 不在矩阵里')
             elif ids[dep] > ids[dep_row['任务编号']]:
                 problems.append(f'第 {ids[dep_row["任务编号"]]} 行（{dep_row["任务编号"]}）：依赖的 {dep} 排在它后面')
+            elif dep in spans and dep_row['任务编号'] in spans and spans[dep][1] > spans[dep_row['任务编号']][0]:
+                problems.append(f'第 {ids[dep_row["任务编号"]]} 行（{dep_row["任务编号"]}）：依赖的 {dep} 完成日期 {spans[dep][1]} 晚于本任务开始日期 {spans[dep_row["任务编号"]][0]}')
     if capacity is not None:
         for day in sorted(per_day):
             cap = per_day_cap.get(day, capacity)
@@ -169,7 +201,7 @@ def main():
     unfinished = sum(1 for r in rows if r['状态'] != '已完成')
     total = sum(read_number(r['预计工时']) or 0 for r in rows)
     by = {s: sum(1 for r in rows if r['状态'] == s) for s in STATUSES}
-    last = max((DATE_RE.match(r['日期']).group() for r in rows if DATE_RE.match(r['日期'])), default='无')
+    last = max((day for r in rows for day, _ in allocations(r['日期'], read_number(r['预计工时']))), default='无')
     print(f'共 {len(rows)} 行任务，未完成 {unfinished} 行（未开始 {by["未开始"]}、进行中 {by["进行中"]}、受阻 {by["受阻"]}），已完成 {by["已完成"]} 行')
     print(f'总工时 {total:g} 小时，最后一个任务的日期是 {last}')
 
