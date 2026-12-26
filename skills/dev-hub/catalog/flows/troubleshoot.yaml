@@ -4,7 +4,7 @@ steps: # 每一步依次写 name、类型键、可选的 with 和 do；命令写
   - name: 看这个服务在指定环境的错误日志
     uses: victorialogs.query
     with: { 查询条件: 'level:error', 最近多少分钟: 30 }
-    do: 从报错里记下订单号、交易号、traceId 或异常类名，后面几步用；没有错误日志时把时间范围放宽，或改成按业务关键词查
+    do: 从报错里记下订单号、交易号、traceId 或异常类名，后面几步用；没有错误日志时把时间范围放宽，或改成按业务关键词查。日志里有消息消费失败、重试耗尽或转死信时，不能只凭日志里的异常类名下结论，要到死信表读这条消息的原文，按消息里的单号往下查，直到查到真正失败的原因
   - name: 按订单号或交易号追这笔交易的完整日志
     uses: victorialogs.query
     with: { 查询条件: 第 1 步取到的订单号或交易号 }
@@ -18,7 +18,7 @@ steps: # 每一步依次写 name、类型键、可选的 with 和 do；命令写
     do: 按 dataId 找到对应的配置文件后查找配置项；只读，不改配置
   - name: 需要核对数据时只读查库
     uses: tidb.query
-    do: 表名和列名先用 SHOW COLUMNS 确认，不要猜。这个流程只读；改数据属于 seed-and-fix-data 流程，要用户确认
+    do: 表名和列名先用 SHOW COLUMNS 确认，不要猜。消息消费失败时到死信表读消息原文（表名先用 SHOW TABLES LIKE '%dead%' 确认），顺着消息里的单号查到真正的失败原因。这个流程只读；改数据属于 seed-and-fix-data 流程，要用户确认
     optional: yes
-verified: 2026-12-22 # 以 acquiring-core 为对象用 flow plan 验证过：5 步全部就绪
+verified: 2026-12-25 # 以 acquiring-core 为对象用 flow plan 验证过：5 步全部就绪
 verify: env flow plan troubleshoot acquiring-core --env dev # 期望输出「全部步骤就绪」
