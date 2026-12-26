@@ -22,6 +22,7 @@
 - [`devflow-handoff`](./skills/devflow-handoff/SKILL.md)：编码前为每一行任务准备任务卡；每做完一行和整批任务后，核对验收、测试、自审和文档回写。本技能不写代码。
 - [`code-self-review`](./skills/code-self-review/SKILL.md)：提交前回读自己的改动，检查丢弃返回值的调用、借有副作用的方法做校验、重复查询、无用引入、方法职责混杂和夹带无关改动。
 - [`session-handoff`](./skills/session-handoff/SKILL.md)：把会话保存成 Markdown 交接文档，或读取指定的交接文档恢复会话（没指定项目时列出全部交接文档供选择），让另一个模型或会话不用翻旧对话就能接着做。任一技能用完出结果时，立即把这次使用记一行到 `~/.agents/skill-usage/` 的观测台账。
+- [`personal-cognition`](./skills/personal-cognition/SKILL.md)：将个人记录、资料与想法按主题可追溯归纳，主动寻找反证、新视角并形成可验证实践；数据源适配独立于核心。
 - [`progress-report`](./skills/progress-report/SKILL.md)：根据 PRD 和代码，产出给上级看的简短进度报告，包含完成度百分比和卡点清单。
 - [`weekly-report`](./skills/weekly-report/SKILL.md)：从会话交接文档以及飞书文档、会议中，提炼出领导视角的周报。
 - [`okr-self-review`](./skills/okr-self-review/SKILL.md)：按飞书 OKR 里已有的 O 和 KR，依据交接文档、git 记录、周报和会议，逐条写出本周期实际做了什么（领导视角），需要时再按权重打分。
