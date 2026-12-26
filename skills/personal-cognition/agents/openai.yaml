@@ -1,4 +1,4 @@
 interface:
   display_name: "个人认知系统"
-  short_description: "从个人记录与外部资料自动归纳认知、寻找反证并验证实践"
-  default_prompt: "使用 $personal-cognition 分析新增记录与资料，更新认知归纳并寻找反证。"
+  short_description: "主动分析个人经历与资料，发现认知盲区、新机会并验证现实价值"
+  default_prompt: "使用 $personal-cognition 主动分析个人记录与资料，发现新问题和机会，寻找反证并提出可验证行动。"
