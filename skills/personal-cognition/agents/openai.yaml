@@ -1,4 +1,4 @@
 interface:
   display_name: "个人认知系统"
-  short_description: "维护长期认知，主动分析并交付解决方案"
-  default_prompt: "使用 $personal-cognition 按需维护知识与自我观察，或直接分析现实问题和机会，交付解决方案并结合反馈持续修订。"
+  short_description: "即时利用并维护长期认知，主动分析解决问题"
+  default_prompt: "使用 $personal-cognition 即时检索既有知识与方案解决问题，按授权利用日常记录和 Agent 会话来源，持续维护认知并根据反馈修订。"
