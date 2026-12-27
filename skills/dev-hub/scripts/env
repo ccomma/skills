@@ -83,6 +83,8 @@ usage() {
                                               项目有多个代码库、要部署的不是主代码库时，用 --repo 指定代码库清单（repos）里的名称
   env open <project> [--launch]               打印入口与登录方式；--launch 用系统浏览器打开
   env source list                             列出来源清单（sources/<key>.yaml）和内置来源模板
+  env source show <key>                       查看来源的入口、操作和凭证引用
+  env source exec <key> -- <命令> [参数...]    为本次命令按需加载已登记来源的凭证
   env source init <key> --purpose <用途>       按骨架新建一个来源文件；内置目录有模板时直接复制
   env flow list                               列出流程配方（本机 flows/ 与内置 catalog/flows/）
   env flow init <key> --purpose <用途>        按骨架新建一个流程文件

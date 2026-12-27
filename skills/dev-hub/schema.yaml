@@ -141,12 +141,14 @@ source:
   # 键全部固定，按这个顺序排列；provider 和 project_fields 没有时不写
   fixed: [key, purpose, provider, project_fields, access, operations, facts, verified, verify]
   access_keys: [entry, credentials]
+  credential_keys: [kind, service]
   operation_keys: [name, desc, effect, invoke, run, skill, params, optional]
   rules:
     - key 与文件名一致；purpose 说明这个来源是做什么用的
     - provider 只在「这个来源由某个已登记项目自己提供」时写（例如造数工厂由 test-center 提供），值是该项目的 key
     - project_fields 列出由项目提供的键（例如流过滤、命名空间、库名）；不能包含 verified、verify、platform
     - "access 是访问方式：entry 是入口（一个地址，或按环境写 dev: / test:），credentials 是凭证取用方式（免鉴权时写明）"
+    - "自动加载的 access.credentials 按环境变量名登记，每个值包含 kind: macos-keychain 和 service: <钥匙串服务名>。使用当前 macOS 用户的钥匙串。只写引用；旧的文字说明继续可用，由来源自己的工具或登录流程处理"
     - operations 是操作清单，每个操作依次写 name、desc、effect、invoke、params、optional；invoke 是 command 时还要写 run，是 skill 时还要写 skill
     - effect 写 read（只读）、write（会改动数据）或 seed（造测试数据）；引用 write 的操作时计划里标出有副作用，是否停下等用户按 index.yaml 的 policy.pause 判断（流程只能多停，不能低于底线）；流程需要某一步一定停下时用 confirm: yes
     - invoke 写 agent（由智能体用自己的工具完成）、skill（调用 skill 指定的技能）或 command（执行 run 这条命令，参数用 <参数名> 占位）

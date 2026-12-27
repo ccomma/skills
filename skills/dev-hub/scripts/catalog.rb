@@ -2,7 +2,7 @@
 # 来源（sources/）和流程（flows/）的生成、校验与计划，由 scripts/env 调用；格式规范同样来自 schema.yaml。
 #   ruby catalog.rb <注册表根目录> <schema.yaml> check
 #       校验全部来源文件与流程文件；有不合规的退出码为 1
-#   ruby catalog.rb <注册表根目录> <schema.yaml> source list
+#   ruby catalog.rb <注册表根目录> <schema.yaml> source list|show|init|exec
 #   ruby catalog.rb <注册表根目录> <schema.yaml> source init <key> --purpose <用途>
 #   ruby catalog.rb <注册表根目录> <schema.yaml> flow list
 #   ruby catalog.rb <注册表根目录> <schema.yaml> flow init <key> --purpose <用途>
@@ -11,19 +11,23 @@
 #       来源操作列出执行什么，技能步骤列出调用哪个技能，人工步骤列出在哪里等用户
 require 'yaml'
 require 'fileutils'
+require 'etc'
+require 'open3'
 require_relative 'registry_lib'
 
 Encoding.default_external = Encoding::UTF_8
 
 ROOT, schema_path, KIND, mode = ARGV
 unless ROOT && schema_path && File.file?(schema_path) && KIND
-  abort '[env] 用法: ruby catalog.rb <注册表根目录> <schema.yaml> check | source list|init | flow list|init|plan'
+  abort '[env] 用法: ruby catalog.rb <注册表根目录> <schema.yaml> check | source list|show|init|exec | flow list|init|plan'
 end
 
 SCHEMA = YAML.load_file(schema_path)
 SOURCE_FIXED = SCHEMA.dig('source', 'fixed') || []
 SOURCE_OPTIONAL = %w[provider project_fields]
 ACCESS_KEYS = SCHEMA.dig('source', 'access_keys') || []
+CREDENTIAL_KEYS = SCHEMA.dig('source', 'credential_keys') || []
+ENV_NAME_RE = /\A[A-Z_][A-Z0-9_]*\z/
 OPERATION_KEYS = SCHEMA.dig('source', 'operation_keys') || []
 OPERATION_REQUIRED = %w[name desc effect invoke params optional]
 CAPABILITY_FIXED = SCHEMA.dig('capability', 'fixed') || []
@@ -108,6 +112,32 @@ end
 def check_source(path, name = File.basename(path, '.yaml'))
   doc, err = read_hash(path, name)
   return [[err], []] if err
+  validate_source(doc, name)
+end
+
+def check_source_credentials(credentials)
+  return [] if credentials.is_a?(String) && !credentials.strip.empty?
+  unless credentials.is_a?(Hash) && !credentials.empty?
+    return ['access.credentials 必须是取用说明或非空的环境变量映射']
+  end
+
+  credentials.flat_map do |name, entry|
+    unless name.is_a?(String) && ENV_NAME_RE.match?(name)
+      next ['access.credentials 的键必须是大写环境变量名']
+    end
+    label = "access.credentials.#{name}"
+    unless entry.is_a?(Hash) && entry.keys.sort_by(&:to_s) == CREDENTIAL_KEYS.sort
+      next ["#{label} 必须包含 #{CREDENTIAL_KEYS.join('、')}"]
+    end
+    errs = []
+    errs << "#{label}.kind 只能写 macos-keychain" unless entry['kind'] == 'macos-keychain'
+    service = entry['service']
+    errs << "#{label}.service 必须是非空的钥匙串服务名" unless service.is_a?(String) && !service.strip.empty? && !service.include?("\0")
+    errs
+  end
+end
+
+def validate_source(doc, name)
   errs = []
   infos = []
   unknown = doc.keys - SOURCE_FIXED
@@ -131,7 +161,7 @@ def check_source(path, name = File.basename(path, '.yaml'))
     bad = access.keys - ACCESS_KEYS
     errs << "access 有规范里没有的键：#{bad.join('、')}（只能是 #{ACCESS_KEYS.join(', ')}）" unless bad.empty?
     errs << 'access 缺少入口 entry（一个地址，或按环境写 dev: / test:）' unless access.key?('entry') && !access['entry'].nil?
-    errs << 'access 缺少凭证取用方式 credentials（免鉴权时也要写明）' unless access.key?('credentials') && access['credentials'].to_s.strip.length > 0
+    errs.concat(check_source_credentials(access['credentials']))
     errs << 'access.entry 只能是一个地址，或按环境写的「环境: 地址」' unless access['entry'].is_a?(String) || access['entry'].is_a?(Hash) || access['entry'].nil?
   else
     errs << 'access 必须是「键: 值」的形式（entry、credentials）'
@@ -326,6 +356,47 @@ def cmd_check
   n_src = files.count { |f| File.dirname(f) == src_dir }
   puts bad.zero? ? "全部 #{n_src} 个来源文件、#{files.size - n_src} 个流程文件符合规范" : "共 #{bad} 个文件不合规，改完重新运行 env check"
   exit 1 unless bad.zero?
+end
+
+def source_definition(key, allow_template:)
+  path = source_path(key)
+  unless File.file?(path)
+    path = source_template_file(key) if allow_template
+    abort "[env] 来源 #{key} 未登记；用 env source list 查看可用来源" unless allow_template && path
+  end
+  doc, err = read_hash(path, key)
+  abort "[env] #{err}" if err
+  errs, = validate_source(doc, key)
+  abort "[env] 来源 #{key} 不合规：#{errs.first}" unless errs.empty?
+  doc
+end
+
+def source_credential(name, entry)
+  inherited = ENV[name]
+  return inherited unless inherited.to_s.empty?
+
+  account = Etc.getpwuid(Process.uid).name
+  out, _, status = Open3.capture3('/usr/bin/security', 'find-generic-password',
+                                 '-a', account, '-s', entry.fetch('service'), '-w')
+  value = out.chomp
+  return value if status.success? && !value.empty? && !value.include?("\0")
+
+  abort "[env] 无法从 macOS 登录钥匙串加载 #{name}；请核对来源登记和钥匙串访问权限"
+rescue Errno::ENOENT
+  abort "[env] 当前运行环境没有 macOS 钥匙串工具；请在 Agent 环境配置 #{name}"
+end
+
+def cmd_source_exec(key, command)
+  source = source_definition(key, allow_template: false)
+  credentials = source.fetch('access').fetch('credentials')
+  abort "[env] 来源 #{key} 没有结构化凭证；请查看 env source show #{key}" unless credentials.is_a?(Hash)
+  if parse_date(source['verified']).nil? || !unverified_paths(credentials, '', []).empty?
+    abort "[env] 来源 #{key} 的凭证配置未核实；请先核实并更新注册表"
+  end
+  environment = credentials.to_h { |name, entry| [name, source_credential(name, entry)] }
+  exec(environment, [command.first, command.first], *command.drop(1))
+rescue SystemCallError
+  abort '[env] 无法启动命令；请检查命令路径和执行权限'
 end
 
 # 按骨架生成文件：占位符 {{name}} 换成给出的值；生成结果先校验再写入
@@ -693,6 +764,16 @@ when %w[source list], %w[flow list]
       end
     end
   end
+when %w[source show]
+  key = ARGV[4].to_s
+  abort '[env] 用法: env source show <key>' unless key =~ KEY_RE && ARGV.size == 5
+  puts YAML.dump(source_definition(key, allow_template: true))
+when %w[source exec]
+  key = ARGV[4].to_s
+  unless key =~ KEY_RE && ARGV[5] == '--' && !ARGV[6].to_s.empty?
+    abort '[env] 用法: env source exec <key> -- <命令> [参数...]'
+  end
+  cmd_source_exec(key, ARGV.drop(6))
 when %w[source init]
   key = ARGV[4].to_s
   abort '[env] 用法: env source init <key> --purpose <用途>' unless key =~ KEY_RE
@@ -722,5 +803,5 @@ when %w[capability show]
 when %w[capability install]
   cmd_capability_install
 else
-  abort "[env] 未知用法 #{KIND} #{mode}（check、source list|init、flow list|init|plan、capability list|show|install）"
+  abort "[env] 未知用法 #{KIND} #{mode}（check、source list|show|init|exec、flow list|init|plan、capability list|show|install）"
 end
