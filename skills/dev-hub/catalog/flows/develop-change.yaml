@@ -1,20 +1,20 @@
 key: develop-change
-purpose: 从需求到部署的开发流程：先用 using-superpowers 判断任务量级，做计划和写代码前先查上下游依赖的代码，写完按 ship-change 自审、提交、推送、代码审查和部署
+purpose: 从需求到部署的开发流程，只覆盖需要改代码的任务：先用 using-superpowers 判断任务量级，动手前先查上下游依赖的代码，写完按 ship-change 自审、提交、推送、代码审查和部署
 steps: # 每一步依次写 name（做什么）、类型键（uses / skill / manual / flow 四选一，见 schema.yaml 的 flow.step_types），再按需加 with、do、confirm、optional
   - name: 先判断任务量级和该走的流程
     skill: using-superpowers
-    do: "先按 using-superpowers 判断这次任务的量级和该用的流程：常规需求和小改动直接实现，跨模块大功能才进规划流程；判断结论写进汇报再进入下一步。本流程只覆盖需要改代码的任务，纯查询、纯文档或只跑测试的任务不走本流程"
+    do: "按 using-superpowers 判断这次任务的量级和该用的流程，把判断结论写进汇报再进入下一步；判断为要先规划的跨模块大功能时本流程不适用，按该技能给出的流程走并向用户说明"
     confirm: no
   - name: 查这次改动牵涉的上下游代码
     uses: local-code.read
-    with: { 项目: 本次任务的项目, 文件或范围: 这次改动牵涉的入口、领域服务、接口协议和上下游调用方 }
+    with: { 项目: env which 取到的项目 key, 文件或范围: 这次改动牵涉的入口、领域服务、接口协议和上下游调用方 }
     do: "动手前先把上下游读一遍，不要只看本仓库：①本仓库里这次要改的入口、领域服务和接口协议；②被调用方（下游）的接口定义、入参校验、错误码和状态机，判断契约是否支持这次改动；③调用方（上游）怎么用这个接口，改动会不会打破它们的假设。跨仓库时按项目文件 repos 里的代码库逐个读，本地没有的先向用户确认，不要猜。读到的关键结论（文件加行号、契约限制、错误码口径）写进计划或汇报；发现契约不支持时先停下来说明，不要靠猜补参数"
   - name: 在工作区改代码
     uses: local-code.modify
-    with: { 项目: 本次任务的项目, 要改的内容: 按上一步读到的契约和计划修改代码 }
+    with: { 项目: env which 取到的项目 key, 要改的内容: 按上一步读到的契约和计划修改代码 }
     do: "只改不提交。写代码时继续核对上下游：新增或改动的接口字段、错误码、状态流转要与被调用方的实现一致；被调用方不支持时不要在调用方硬绕，先说明。改了对外错误码或接口契约时同步更新接口文档。改完按项目情况跑相关测试，不提交"
   - name: 交付这次改动
     flow: ship-change
     do: "展开子流程 ship-change 的步骤，按顺序执行：提交前自审 → 提交 → 推送 → 提交后代码审查 → 部署；命中 index.yaml 的 policy.pause、审查不通过或运行失败时在子流程里停下"
-verified: 2026-12-29（新建；计划命令在 acquiring-core 上验证，真实运行结果待首次执行后核对）
+verified: 2026-12-29 # 新建；计划命令在 acquiring-core 上验证，真实运行结果待首次执行后核对
 verify: env flow plan develop-change acquiring-core --env dev

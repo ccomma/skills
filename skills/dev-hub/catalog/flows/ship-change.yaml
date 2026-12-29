@@ -21,5 +21,5 @@ steps: # 每一步依次写 name、类型键、可选的 with 和 do
   - name: 部署到指定环境
     uses: zadig.deploy
     do: "环境按用户指定的来，没指定时先问。要部署多个代码库时按依赖顺序逐个部署（被调用方先部署；顺序由用户给定，或按改动里的调用关系判断，判断不了时先问用户），前一个部署失败就停下，不再部署后面的。dev 和 test 直接执行：回显部署计划后直接部署（index.yaml 的 policy.auto）；生产或更高才命中 policy.pause，先回显部署计划，等用户确认后再执行。部署失败属于运行失败：停下，把任务号和失败原因写进汇报。项目有多个代码库、要部署的不是主代码库时，用 --repo 传代码库名；前后端都改了时分两个代码库部署"
-verified: 2026-12-28（新建；计划命令在 yijiaofei 上验证，真实运行结果待首次执行后核对）
+verified: 2026-12-28 # 新建；计划命令在 yijiaofei 上验证，真实运行结果待首次执行后核对
 verify: env flow plan ship-change yijiaofei --env dev
