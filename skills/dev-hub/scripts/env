@@ -39,7 +39,7 @@ policy:
   auto:
     - 读注册表、env show / logs / health / open、只读查库、跑测试
     - 本地改动、代码审查、提交、推送
-    - 部署到 dev 和 test：dev 和 test 直接执行（一般一起部署，不需要逐次确认；定时运行时要求定时声明是 allow-write）
+    - 部署到 dev 和 test：dev 和 test 一起部署，两个环境都要发，直接执行不需要逐次确认（用户明确只要一个环境时才单独发；定时运行时要求定时声明是 allow-write）
     - dev、test 上造数和改数据（难以重建的数据和支付账户相关数据不碰）
   # 暂停底线，命中任何一条就停下等用户确认
   pause:
