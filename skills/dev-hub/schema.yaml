@@ -44,10 +44,11 @@ top:
 # env init <项目> --with <段名> 时，按这里的原文插入；段名只能取这里的键
 skeletons:
   repos: |
-    repos: # 代码库清单：每个代码库依次写 name（代码库名）、path（本地路径）、remote（对应的 GitLab 仓库地址）、verified、verify；这个代码库有自己的一套部署取值时，在 verified 之前加 deploy（写法与顶层 deploy 段相同）
+    repos: # 代码库清单：每个代码库依次写 name（代码库名）、path（本地路径）、remote（对应的 GitLab 仓库地址）、commit_branch（默认提交分支）、verified、verify；这个代码库有自己的一套部署取值时，在 verified 之前加 deploy（写法与顶层 deploy 段相同）
       - name: 未核实
         path: 未核实
         remote: 未核实
+        commit_branch: 未核实
         verified: 未核实
         verify: 未核实
   relations: |
@@ -128,8 +129,8 @@ skeletons:
       - name: 未核实
         where: 未核实
 
-# repos 每个代码库条目的键；deploy 只在带 --repo 参数部署这个代码库时用到
-repo_entry: [name, path, remote, deploy, verified, verify]
+# repos 每个代码库条目的键；commit_branch 是这个代码库的默认提交分支（提交、推送前先切到它）；deploy 只在带 --repo 参数部署这个代码库时用到
+repo_entry: [name, path, remote, commit_branch, deploy, verified, verify]
 # relations 每条关系的键
 relation_entry: [project, type]
 

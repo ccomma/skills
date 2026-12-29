@@ -2,7 +2,7 @@
 # 环境注册表 CLI（本地、跨项目、通用）
 # 目标一律从 ~/.agents/env 注册表读取；本文件不写死任何主机、路径、账号、项目名，也不写死来源：
 # 日志、发布系统、配置中心、数据库等都登记在注册表的来源清单（sources/）里，由项目文件引用；新来源只改注册表，不改本文件。
-# 部署默认只回显计划，加 --confirm 才执行；是否执行仍按 index.yaml 的 policy 由人确认。
+# 部署默认只回显计划，加 --confirm 才执行；是否执行按 index.yaml 的 policy 判断（dev 和 test 直接执行，生产或更高先经用户确认）。
 set -euo pipefail
 
 REG_ROOT="${ENV_REG_ROOT:-$HOME/.agents/env}"
@@ -21,7 +21,7 @@ ensure_registry() {
 # 1. 只存"指针 + 调用方式"，不存平台内容。发布系统、配置中心、日志平台、数据库的内容一律现查。
 # 2. 凭证只写取用方式（ssh 密钥、用户名、keychain 条目名），绝不写密码、私钥、token。
 # 3. 每条事实带 verified（最后核实日期）与 verify（核实命令）；标"未核实"的必须先核实再用。
-# 4. 有副作用的动作（提交、推送、部署、写库）执行前先回显"目标来自哪个文件哪一条"，并按 policy 等确认。
+# 4. 有副作用的动作（提交、推送、部署、写库）执行前先回显"目标来自哪个文件哪一条"，再按 policy 判断要不要等确认。
 # 5. 注册表里存可执行命令而不是描述；脚本只从注册表读目标，脚本里不写死主机、路径、账号、项目名。
 # 6. 项目文件由 env init 生成骨架，格式以技能目录下的 schema.yaml 为准，改完用 env check 校验。
 # 7. 来源清单在 sources/（一个来源一个文件），项目文件用 platform: <key>（环境段内）或 sources 段绑定它；流程在 flows/，每一步用到的操作写成 uses: <来源 key>.<操作名>。
@@ -39,7 +39,7 @@ policy:
   auto:
     - 读注册表、env show / logs / health / open、只读查库、跑测试
     - 本地改动、代码审查、提交、推送
-    - 部署到 dev（定时运行时要求定时声明是 allow-write）
+    - 部署到 dev 和 test：dev 和 test 直接执行（一般一起部署，不需要逐次确认；定时运行时要求定时声明是 allow-write）
     - dev、test 上造数和改数据（难以重建的数据和支付账户相关数据不碰）
   # 暂停底线，命中任何一条就停下等用户确认
   pause:
@@ -48,7 +48,7 @@ policy:
     - 根因不确定，或复现不出来
     - 拒绝 Bug，或需要用户指定负责人的转派
     - 需要写库或改数据（dev、test 上的造数和改数据除外）；难以重建的数据和支付账户相关数据
-    - 部署目标是 test 或更高的环境；触碰生产
+    - 部署目标是生产或更高的环境；触碰生产（dev 和 test 直接执行，按 auto 做）
     - AI 自己拿不准
   # 停下和汇报的规则
   rules:
@@ -558,7 +558,7 @@ EOF
   if [ "$confirm" != 1 ]; then
     rm -f "$rfile" "$lfile" "$list"
     echo
-    echo "未执行。确认无误后加 --confirm 真正部署（policy：部署到共享环境需先经用户确认）。"
+    echo "未执行。确认无误后加 --confirm 真正部署（policy：dev 和 test 直接执行，生产或更高先经用户确认）。"
     return 0
   fi
 
@@ -634,7 +634,7 @@ deploy_template() {
   run_template "$prelude"$'\n'"$plan" "${common[@]}" ${CONF[@]+"${CONF[@]}"}
   if [ "$confirm" != 1 ]; then
     echo
-    echo "未执行。确认无误后加 --confirm 真正部署（policy：部署到共享环境需先经用户确认）。"
+    echo "未执行。确认无误后加 --confirm 真正部署（policy：dev 和 test 直接执行，生产或更高先经用户确认）。"
     return 0
   fi
   echo "=== 执行部署 ==="

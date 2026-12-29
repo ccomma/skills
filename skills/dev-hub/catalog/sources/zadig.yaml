@@ -1,5 +1,5 @@
 key: zadig
-purpose: Zadig 自定义工作流：按环境触发「构建 + 部署」任务并等待结果；触发部署属于 policy.confirm，必须先回显计划并经用户确认
+purpose: Zadig 自定义工作流：按环境触发「构建 + 部署」任务并等待结果；先回显部署计划，dev 和 test 按 index.yaml 的 policy.auto 直接执行，生产或更高先经用户确认
 project_fields: [service, build_job, deploy_job, envs]
 access:
   entry: https://zadig.yoyipay.com/openapi
