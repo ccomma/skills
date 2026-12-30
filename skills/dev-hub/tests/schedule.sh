@@ -50,6 +50,8 @@ t "flow list 能看到内置 fix-bug" 'fix-bug.*内置模板' env_cli flow list
 t "flow plan 回落到内置 unit-test" '全部步骤就绪' env_cli flow plan unit-test app --env dev
 t "unit-test 模板：通过即继续，失败才停" '测试没有全部通过时停下' env_cli flow plan unit-test app --env dev
 t "write 操作不再一律等确认，按 policy.pause 判断" '是否停下按 index\.yaml 的 policy\.pause 判断' env_cli flow plan fix-bug app --env dev
+t "fix-bug 候选提交不等于目标环境部署" '找到候选修复提交；目标环境部署未核验' env_cli flow plan fix-bug app --env dev
+t "fix-bug 部署后核对运行版本才复核" '实际运行版本与最终修复提交的关联' env_cli flow plan fix-bug app --env dev
 
 # 定时任务声明与校验
 t "schedule add 创建 dev 全自动声明" '已创建定时任务声明' env_cli schedule add auto-fix --flow fix-bug --project app --env dev --cron "0 9 * * 1-5" --timezone Asia/Shanghai --unattended allow-write
