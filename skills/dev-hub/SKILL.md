@@ -125,6 +125,7 @@ CLI 只做三件事——读注册表、把模板里的 `{{name}}` 换成注册�
 4. **凭证只写取用方式。** 密钥文件名、钥匙串条目名、用户名可以写；密码、私钥、token 不进任何文件，也不出现在回复里。
 5. **改了注册表、来源文件或 CLI 就验证。** 运行 `env check`；再重跑 `env health`、`env show`、`env logs`、`env deploy`（不带 `--confirm`）。改了来源文件里的命令模板或 CLI 时，还要用 `ruby -ryaml` 解析全部 YAML、用 `bash -n` 检查 CLI。
 6. **读其他域代码前先拉最新。** 要看其他项目或其他代码库的源码（判断契约、字段、错误码、行为）时，先在该代码库执行 `git pull --ff-only` 拉取最新，再读源码下结论；本地有未提交改动或拉取冲突时停下说明。不用本地旧副本判断——2026-12-30 商服源码停在 12-14，据此误判「源码与部署不一致」，拉最新后结论相反。
+7. **改代码、提交、推送、部署必须先走 `develop-change` / `ship-change`。** 同一会话内即使最初是排查或问答，只要任务切换到**改代码、提交、推送或部署**，在执行 `git commit` 或 `env deploy` 之前必须先运行 `env flow plan ship-change <项目> --env <环境>`（新需求先用 `develop-change`），严格按步骤执行 `code-self-review → commit → push → code-review → deploy`。**没有 `code-self-review` 证据和提交后双轴 `code-review` 报告，不得进入部署**；只内联看一眼 diff 不能替代技能自审与独立审查。
 
 ## 登记新项目
 
