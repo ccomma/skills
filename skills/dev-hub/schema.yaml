@@ -264,3 +264,14 @@ schedule:
     enabled: true
     verified: 未核实
     verify: 未核实
+
+# ======== 本地知识载体 playbooks/<key>.md（YAML frontmatter）与脚本 scripts/<key>.{py,sh} ========
+# 仅做结构、适用范围与核实日期（stale_days 过期标待复核）校验，env check 不自动执行 verify 命令；含公司专属事实的文件只留本机注册表，不推入共享技能仓库。
+playbook:
+  fixed: [key, purpose, scope, entries, blind_spots, preferred_paths]
+  entry_keys: [id, title, stale_when, verified, verify]
+  blind_spot_keys: [id, problem, needed_capability, verified, verify]
+  preferred_path_keys: [id, trigger_fact, preferred_path, verified, verify]
+
+script_meta:
+  fixed: [key, purpose, scope, verified, verify]

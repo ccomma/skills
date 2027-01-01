@@ -32,6 +32,12 @@ OPERATION_KEYS = SCHEMA.dig('source', 'operation_keys') || []
 OPERATION_REQUIRED = %w[name desc effect invoke params optional]
 CAPABILITY_FIXED = SCHEMA.dig('capability', 'fixed') || []
 CAPABILITY_STEP_KEYS = SCHEMA.dig('capability', 'step_keys') || []
+PLAYBOOK_FIXED = SCHEMA.dig('playbook', 'fixed') || []
+PLAYBOOK_ENTRY_KEYS = SCHEMA.dig('playbook', 'entry_keys') || []
+PLAYBOOK_BLIND_KEYS = SCHEMA.dig('playbook', 'blind_spot_keys') || []
+PLAYBOOK_PREF_KEYS = SCHEMA.dig('playbook', 'preferred_path_keys') || []
+SCRIPT_META_FIXED = SCHEMA.dig('script_meta', 'fixed') || []
+STALE_DAYS = SCHEMA['stale_days'] || 30
 SKILL_ROOT = File.dirname(File.expand_path(schema_path))
 CATALOG_DIR = File.join(SKILL_ROOT, 'catalog')
 KEY_RE = /\A[a-z0-9][a-z0-9-]*\z/
@@ -345,16 +351,117 @@ def print_report(path, result)
   infos.each { |i| puts "  #{i}" }
 end
 
+def check_stale_info(section, label, infos)
+  date = parse_date(section['verified'])
+  return unless date && (Date.today - date).to_i > STALE_DAYS
+  infos << "提醒：#{label} 已 #{(Date.today - date).to_i} 天未核实（#{date}，待复核：使用前先回到权威事实核对）"
+end
+
+def check_playbook_items(list, field_name, allowed_keys, errs, infos)
+  unless list.is_a?(Array)
+    errs << "#{field_name} 必须是列表（没有时写 []）"
+    return
+  end
+  ids = []
+  list.each_with_index do |item, idx|
+    label = "#{field_name}[#{idx + 1}]"
+    unless item.is_a?(Hash)
+      errs << "#{label} 必须是「键: 值」的形式"
+      next
+    end
+    bad = item.keys - allowed_keys
+    errs << "#{label} 有规范里没有的键：#{bad.join('、')}（只能是 #{allowed_keys.join(', ')}）" unless bad.empty?
+    allowed_keys.each do |k|
+      errs << "#{label} 缺少必备字段 #{k}" if !item.key?(k) || item[k].to_s.strip.empty?
+    end
+    if item['id'].to_s =~ KEY_RE
+      ids << item['id'].to_s
+    elsif !item['id'].to_s.strip.empty?
+      errs << "#{label} 的 id 只能用小写字母、数字、连字符，现在是 #{item['id']}"
+    end
+    errs.concat(check_verified(item, label)) if item.key?('verified') || item.key?('verify')
+    check_stale_info(item, "#{field_name}(#{item['id'] || idx + 1})", infos)
+  end
+  dups = ids.group_by(&:itself).select { |_k, v| v.size > 1 }.keys
+  errs << "#{field_name} 里有重复的 id：#{dups.join('、')}" unless dups.empty?
+end
+
+def check_playbook(path, name = File.basename(path, '.md'))
+  raw = File.read(path)
+  m = /\A---\r?\n(.*?\r?\n)---\r?\n/m.match(raw)
+  return [['缺少顶部 YAML frontmatter（以 --- 包裹 key / purpose / scope / entries / blind_spots / preferred_paths）'], []] unless m
+  doc = begin
+    YAML.load(m[1])
+  rescue StandardError => e
+    return [["frontmatter 不是合法 YAML：#{e.message.lines.first.to_s.strip}"], []]
+  end
+  return [['frontmatter 必须是「键: 值」的形式'], []] unless doc.is_a?(Hash)
+  errs = []
+  infos = []
+  unknown = doc.keys - PLAYBOOK_FIXED
+  errs << "有规范里没有的键：#{unknown.join('、')}（只能是 #{PLAYBOOK_FIXED.join(', ')}，见 schema.yaml）" unless unknown.empty?
+  present = doc.keys & PLAYBOOK_FIXED
+  errs << "键顺序应为 #{present.sort_by { |k| PLAYBOOK_FIXED.index(k) }.join(', ')}，现在是 #{present.join(', ')}" unless ordered?(present, PLAYBOOK_FIXED)
+  PLAYBOOK_FIXED.each { |k| errs << "缺少必备键 #{k}" unless doc.key?(k) }
+  errs << "key 应为 #{name}（与文件名一致）" unless doc['key'].to_s == name
+  errs << 'purpose 不能为空' if doc['purpose'].to_s.strip.empty?
+  errs << 'scope（适用范围）不能为空' if doc['scope'].to_s.strip.empty?
+  if doc['entries'].is_a?(Array) && doc['entries'].empty?
+    errs << 'entries 至少要有一条高频问题记录'
+  else
+    check_playbook_items(doc['entries'], 'entries', PLAYBOOK_ENTRY_KEYS, errs, infos)
+  end
+  check_playbook_items(doc['blind_spots'], 'blind_spots', PLAYBOOK_BLIND_KEYS, errs, infos) if doc.key?('blind_spots')
+  check_playbook_items(doc['preferred_paths'], 'preferred_paths', PLAYBOOK_PREF_KEYS, errs, infos) if doc.key?('preferred_paths')
+  [errs, infos]
+end
+
+def check_reg_script(path, name = File.basename(path, File.extname(path)))
+  header_lines = []
+  File.foreach(path).with_index do |line, idx|
+    break if idx > 30
+    next if idx.zero? && line.start_with?('#!')
+    m = /\A#\s*(key|purpose|scope|verified|verify):\s*(.*)\z/.match(line.chomp)
+    header_lines << "#{m[1]}: #{m[2]}" if m
+  end
+  return [['缺少文件头元数据注释（前 30 行需含 # key: / # purpose: / # scope: / # verified: / # verify:）'], []] if header_lines.empty?
+  doc = begin
+    YAML.load(header_lines.join("\n"))
+  rescue StandardError => e
+    return [["文件头元数据不是合法 YAML：#{e.message.lines.first.to_s.strip}"], []]
+  end
+  return [['文件头元数据解析失败'], []] unless doc.is_a?(Hash)
+  errs = []
+  infos = []
+  SCRIPT_META_FIXED.each { |k| errs << "文件头缺少 # #{k}:" if !doc.key?(k) || doc[k].to_s.strip.empty? }
+  errs << "key 应为 #{name}（与脚本文件名一致）" if doc.key?('key') && doc['key'].to_s != name
+  errs.concat(check_verified(doc, name))
+  check_stale_info(doc, name, infos)
+  [errs, infos]
+end
+
 def cmd_check
   src_dir = File.join(ROOT, 'sources')
-  files = Dir[File.join(src_dir, '*.yaml')].sort + Dir[File.join(ROOT, 'flows', '*.yaml')].sort
-  results = files.map { |f| [f, send(File.dirname(f) == src_dir ? :check_source : :check_flow, f)] }
+  flow_dir = File.join(ROOT, 'flows')
+  pb_dir = File.join(ROOT, 'playbooks')
+  sc_dir = File.join(ROOT, 'scripts')
+  src_files = Dir[File.join(src_dir, '*.yaml')].sort
+  flow_files = Dir[File.join(flow_dir, '*.yaml')].sort
+  pb_files = Dir.exist?(pb_dir) ? Dir[File.join(pb_dir, '*.md')].sort : []
+  sc_files = Dir.exist?(sc_dir) ? Dir[File.join(sc_dir, '*.{py,sh}')].sort : []
+  results = src_files.map { |f| [f, check_source(f)] } +
+            flow_files.map { |f| [f, check_flow(f)] } +
+            pb_files.map { |f| [f, check_playbook(f)] } +
+            sc_files.map { |f| [f, check_reg_script(f)] }
   results.each { |f, r| print_report(f, r) }
-  loop = flow_loop(files.reject { |f| File.dirname(f) == src_dir }.map { |f| File.basename(f, '.yaml') })
+  loop = flow_loop(flow_files.map { |f| File.basename(f, '.yaml') })
   puts "[不合规] 流程之间循环调用：#{loop}；把双方都要的步骤抽成一个更小的流程，让它们各自调用它" if loop
   bad = results.count { |_f, r| !r[0].empty? } + (loop ? 1 : 0)
-  n_src = files.count { |f| File.dirname(f) == src_dir }
-  puts bad.zero? ? "全部 #{n_src} 个来源文件、#{files.size - n_src} 个流程文件符合规范" : "共 #{bad} 个文件不合规，改完重新运行 env check"
+  extra = []
+  extra << "#{pb_files.size} 个 Playbook" unless pb_files.empty?
+  extra << "#{sc_files.size} 个注册表脚本" unless sc_files.empty?
+  extra_s = extra.empty? ? '' : "、#{extra.join('、')}"
+  puts bad.zero? ? "全部 #{src_files.size} 个来源文件、#{flow_files.size} 个流程文件#{extra_s}符合规范" : "共 #{bad} 个文件不合规，改完重新运行 env check"
   exit 1 unless bad.zero?
 end
 

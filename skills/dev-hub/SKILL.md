@@ -87,7 +87,7 @@ access:
 | `env which [目录]` | 按目录找所属项目 key（标准输出只有 key）；所属系统群、关系，以及没登记时的提示在标准错误里 |
 | `env list` | 列出全部项目 |
 | `env init <项目> [--repo 目录] [--purpose 用途] [--parent 系统群key] [--with logs,db,relations]` | 新建项目文件并登记到 `index.yaml`；`--parent` 标上所属系统群（已有的项目也可以补标）；`--with` 在已有文件里补上指定段的骨架，已有的内容不动 |
-| `env check [项目]` | 按 `schema.yaml` 校验项目文件；不写项目名时连同 `index.yaml`、来源文件（`sources/`）、流程文件（`flows/`）和定时任务（`schedules/`）一起校验全部 |
+| `env check [项目]` | 按 `schema.yaml` 校验项目文件；不写项目名时连同 `index.yaml`、来源文件（`sources/`）、流程文件（`flows/`）、定时任务（`schedules/`）以及本机存在的 `playbooks/*.md`（YAML frontmatter，含条目核实日期/失效条件、已知盲区、带触发事实的已知更优路径）与 `scripts/*.{py,sh}`（文件头核实元数据）一起做结构与过期（`stale_days` 标待复核）校验，绝不自动执行 `verify` 命令；含公司专属事实的 playbook 与脚本只留本机注册表，不推入共享技能仓库 |
 | `env source list` / `env source show <key>` / `env source init <key> --purpose <用途>` | 列出来源、查看入口和操作、按骨架新建来源 |
 | `env source exec <key> -- <命令> [参数...]` | 加载已登记来源的结构化凭证，运行本次命令并返回它的退出码 |
 | `env flow list` / `env flow init <key> --purpose <用途>` | 列出流程配方；按骨架新建一个流程文件 |

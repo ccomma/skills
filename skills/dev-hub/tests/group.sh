@@ -108,6 +108,56 @@ t "去掉全部可执行位后 env which 仍可用" '^child$' bash "$T/skill-noe
 t "去掉全部可执行位后 env init 仍可用" '^0$' mkdir -p "$T/code/late"
 env_cli init late --repo "$T/code/late" --purpose "后登记的项目" --parent grp
 
+# L0 Playbook 与 L1 注册表脚本的结构、缺 verified 拦截与过期标待复核检查
+mkdir -p "$ENV_REG_ROOT/playbooks" "$ENV_REG_ROOT/scripts"
+cat > "$ENV_REG_ROOT/playbooks/sample-pb.md" <<'EOF'
+---
+key: sample-pb
+purpose: 示例高频排障手册
+scope: app（只读排查）
+entries:
+  - id: err-sample
+    title: 示例错误码排查
+    stale_when: 权限表结构或错误码枚举变更
+    verified: 2027-01-01
+    verify: 'echo ok'
+blind_spots:
+  - id: ext-kyc-gap
+    problem: 外部渠道侧审核明细未落库
+    needed_capability: 外部渠道只读状态查询接口
+    verified: 2027-01-01
+    verify: 'echo ok'
+preferred_paths:
+  - id: db-over-ui
+    trigger_fact: 使用远程桌面后台页面查询已落库的权限或订单表
+    preferred_path: 优先使用只读脚本直连备库查询
+    verified: 2027-01-01
+    verify: 'echo ok'
+---
+# 示例手册正文
+EOF
+
+cat > "$ENV_REG_ROOT/scripts/sample_ro.py" <<'EOF'
+#!/usr/bin/env python3
+# key: sample_ro
+# purpose: 示例只读查库脚本
+# scope: app（只读查询）
+# verified: 2027-01-01
+# verify: 'python3 --version'
+print("ok")
+EOF
+
+t "合规 Playbook 与注册表脚本通过 env check" '\[通过\] sample-pb\.md' env_cli check
+t "env check 汇总包含 Playbook 与脚本数量" '1 个 Playbook、1 个注册表脚本符合规范' env_cli check
+
+rm -rf "$T/reg-pb-bad"; cp -R "$ENV_REG_ROOT" "$T/reg-pb-bad"
+sedi '/verified: 2027-01-01/d' "$T/reg-pb-bad/playbooks/sample-pb.md"
+t "Playbook 条目缺 verified 被 env check 拦截" '\[不合规\] sample-pb\.md' sh -c 'ENV_REG_ROOT="$1" bash "$2" check' sh "$T/reg-pb-bad" "$CLI"
+
+rm -rf "$T/reg-pb-stale"; cp -R "$ENV_REG_ROOT" "$T/reg-pb-stale"
+sedi 's/verified: 2027-01-01/verified: 2026-01-01/' "$T/reg-pb-stale/playbooks/sample-pb.md"
+t "过期 Playbook 条目被标为待复核提醒" '待复核' sh -c 'ENV_REG_ROOT="$1" bash "$2" check' sh "$T/reg-pb-stale" "$CLI"
+
 rm -rf "$T"
 echo "通过 $pass 个，失败 $fail 个"
 [ "$fail" -eq 0 ]
