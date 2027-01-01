@@ -158,6 +158,82 @@ rm -rf "$T/reg-pb-stale"; cp -R "$ENV_REG_ROOT" "$T/reg-pb-stale"
 sedi 's/verified: 2027-01-01/verified: 2026-01-01/' "$T/reg-pb-stale/playbooks/sample-pb.md"
 t "过期 Playbook 条目被标为待复核提醒" '待复核' sh -c 'ENV_REG_ROOT="$1" bash "$2" check' sh "$T/reg-pb-stale" "$CLI"
 
+# Phase 1：flow plan 按 --env 精确判定分环境就绪/未登记 + 自动挂载匹配项目的 L0 Playbook + C/US-ASCII 编码自愈
+mkdir -p "$ENV_REG_ROOT/sources" "$ENV_REG_ROOT/flows"
+cat > "$ENV_REG_ROOT/sources/mockdb.yaml" <<'EOF'
+key: mockdb
+purpose: 测试分环境只读查库来源
+project_fields: [host, port, database, account, password_cmd, envs]
+access:
+  entry: 由项目 db 段分环境登记
+  credentials: 只登记取用命令
+operations:
+  - name: query
+    desc: 只读查库
+    effect: read
+    invoke: command
+    run: echo query <项目> <环境>
+    params: [项目, 环境]
+    optional: no
+facts: {}
+verified: 2027-01-01
+verify: 'echo ok'
+EOF
+
+cat > "$ENV_REG_ROOT/flows/db-ro.yaml" <<'EOF'
+key: db-ro
+purpose: 验证分环境只读查库与关联 Playbook 提示
+steps:
+  - name: 优先只读查库
+    uses: mockdb.query
+    with: { 项目: app, 环境: prod }
+    optional: yes
+  - name: 人工复核结论
+    manual: 回显已证实与待确认事项
+verified: 2027-01-01
+verify: 'echo ok'
+EOF
+
+cat >> "$ENV_REG_ROOT/projects/app.yaml" <<'EOF'
+
+deploy:
+  mode: command
+  label: 中文发布说明
+  plan_cmd: echo "计划：${ENV_T_label}"
+  run_cmd: echo "执行：${ENV_T_label}"
+  verified: 2027-01-01
+  verify: 'echo ok'
+
+db:
+  platform: mockdb
+  database: default_db
+  envs:
+    dev:
+      host: 127.0.0.1
+      port: 4000
+      account: dev_ro
+      password_cmd: echo fake
+    prod:
+      host: 127.0.0.2
+      port: 4000
+      account: prod_ro
+      password_cmd: echo fake
+      database: prod_db
+      verified: 2027-01-01
+      verify: 'echo ok'
+  verified: 未核实
+  verify: 未核实
+EOF
+
+sedi 's/^scope: app（只读排查）$/scope: app（prod 只读排查）/' "$ENV_REG_ROOT/playbooks/sample-pb.md"
+
+t "分环境 prod 已独立核实时 flow plan 判定就绪而非跳过" '优先只读查库［mockdb\.query］就绪' env_cli flow plan db-ro app --env prod
+t "分环境 dev 继承顶层未核实时 flow plan 不误判就绪" '有值未核实.*可选操作，这次跳过' env_cli flow plan db-ro app --env dev
+t "分环境 test 未登记时 flow plan 识别未登记该环境" '没有登记 test 环境' env_cli flow plan db-ro app --env test
+t "flow plan 自动挂载匹配项目与环境的 Playbook 更优路径和盲区" '关联 Playbook.*sample-pb.*db-over-ui.*ext-kyc-gap' sh -c 'bash "$1" flow plan db-ro app --env prod | tr "\n" " "' sh "$CLI"
+t "flow plan 不向不匹配的环境误挂载 prod Playbook" '^$' sh -c 'bash "$1" flow plan db-ro app --env dev | grep "sample-pb"; true' sh "$CLI"
+t "LC_ALL=C 非交互环境下含中文模板渲染不报编码错误" '计划：中文发布说明' sh -c 'LC_ALL=C LANG=C bash "$1" deploy app --env dev' sh "$CLI"
+
 rm -rf "$T"
 echo "通过 $pass 个，失败 $fail 个"
 [ "$fail" -eq 0 ]

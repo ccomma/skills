@@ -91,7 +91,7 @@ access:
 | `env source list` / `env source show <key>` / `env source init <key> --purpose <用途>` | 列出来源、查看入口和操作、按骨架新建来源 |
 | `env source exec <key> -- <命令> [参数...]` | 加载已登记来源的结构化凭证，运行本次命令并返回它的退出码 |
 | `env flow list` / `env flow init <key> --purpose <用途>` | 列出流程配方；按骨架新建一个流程文件 |
-| `env flow plan <流程> <项目> [--env dev]` | 逐步检查流程在这个项目上能不能做，只列计划、不执行：引用操作的步骤列出用哪个来源（项目通过哪个段绑定了它）、执行什么命令或由谁完成、是否要先等用户确认，没绑定来源的步骤列出缺什么，技能步骤列出调用哪个技能、传什么参数，人工步骤列出在哪里等用户；标为可选的步骤没绑定时跳过；必需步骤全部就绪时退出码为 0 |
+| `env flow plan <流程> <项目> [--env dev]` | 逐步检查流程在这个项目上能不能做，只列计划、不执行：按 `--env` 精确校验分环境段落（`envs.<环境>` 是否已登记及该环境或段级 `verified` 是否已核实），自动列出匹配该项目与环境 `scope` 的本机 `playbooks/*.md`（含已知更优路径、已知盲区及超期 `待复核` 提醒）；引用操作的步骤列出用哪个来源、执行什么命令或由谁完成、是否要先等用户确认，没绑定来源的步骤列出缺什么，技能步骤列出调用哪个技能、传什么参数，人工步骤列出在哪里等用户；标为可选的步骤没绑定时跳过；必需步骤全部就绪时退出码为 0 |
 | `env doctor` | 检查注册表概况：本机登记的项目/来源/流程/定时任务数量、内置能力及检测状态、本机缺少的来源模板和流程模板、定时任务绑定状态；新电脑或新会话先跑它 |
 | `env capability list` / `env capability show <key>` / `env capability install <key>` | 查看内置能力配方；`install` 会检查 detect、在本机没有时从内置模板补齐来源文件，并输出 agent 在当前会话按序执行的安装/登录步骤和验证命令 |
 | `env schedule add <key> --flow <流程> --project <项目> --env <环境> --cron "<5段cron>" --timezone <时区> --unattended <策略> [--purpose <用途>] [--params k=v,...] [--disabled]` | 新建定时任务声明（`schedules/<key>.yaml`）；`unattended` 为 `notify-only` / `read-only` / `allow-write`，生产环境禁止 `allow-write` |

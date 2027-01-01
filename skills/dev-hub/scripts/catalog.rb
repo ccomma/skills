@@ -536,7 +536,7 @@ def parse_flags(args, allowed)
 end
 
 # 一步能不能做：返回 [状态说明, 还缺什么（没核实的值）, 是否要问用户, 问用户的原因（no_source 来源没登记 / no_provider 提供方项目没登记 / no_project 项目没有绑定）]
-def step_status(skey, oname, project_key, proj)
+def step_status(skey, oname, project_key, proj, env = nil)
   return ['没有登记这个来源', '', true, 'no_source'] unless File.file?(source_path(skey))
   src, = operation_of("#{skey}.#{oname}")
   return ["来源 #{skey} 没有登记操作 #{oname}", '', true, 'no_source'] unless src
@@ -554,8 +554,22 @@ def step_status(skey, oname, project_key, proj)
       return ["项目 #{project_key} 没有绑定来源 #{skey}", '', true, 'no_project']
     end
     secs.each do |sec|
-      pending.concat(unverified_paths(proj[sec].reject { |k, _| %w[verified verify platform].include?(k) }, sec, []))
-      pending << "#{sec} 段的核实日期" if proj[sec]['verified'].to_s.start_with?('未核实')
+      sec_doc = proj[sec]
+      envs_map = sec_doc['envs'].is_a?(Hash) && !sec_doc['envs'].empty? ? sec_doc['envs'] : nil
+      if !env.to_s.empty? && envs_map
+        unless envs_map.key?(env)
+          return ["项目 #{project_key} 的 #{sec} 段没有登记 #{env} 环境（已登记：#{envs_map.keys.join('、')}）", '', true, 'no_project']
+        end
+        env_cfg = envs_map[env].is_a?(Hash) ? envs_map[env] : {}
+        eff = sec_doc.reject { |k, _| %w[verified verify platform envs].include?(k) }
+                     .merge(env_cfg.reject { |k, _| %w[verified verify].include?(k) })
+        eff_ver = env_cfg.key?('verified') ? env_cfg['verified'] : sec_doc['verified']
+        pending.concat(unverified_paths(eff, "#{sec}.envs.#{env}", []))
+        pending << "#{sec} 段（#{env} 环境）的核实日期" if eff_ver.to_s.start_with?('未核实')
+      else
+        pending.concat(unverified_paths(sec_doc.reject { |k, _| %w[verified verify platform].include?(k) }, sec, []))
+        pending << "#{sec} 段的核实日期" if sec_doc['verified'].to_s.start_with?('未核实')
+      end
     end
     if bound.is_a?(Hash)
       pending.concat(unverified_paths(bound.reject { |k, _| %w[verified verify].include?(k) }, "sources.#{skey}", []))
@@ -586,6 +600,52 @@ def step_how(type, value, with)
   end
 end
 
+KNOWN_SCOPE_ENVS = %w[dev test sit uat staging pre prod production prd].freeze
+
+def matching_playbooks(project_key, env)
+  pb_dir = File.join(ROOT, 'playbooks')
+  return [] unless Dir.exist?(pb_dir)
+  Dir[File.join(pb_dir, '*.md')].sort.map do |path|
+    m = /\A---\r?\n(.*?\r?\n)---\r?\n/m.match(File.read(path))
+    next unless m
+    doc = YAML.load(m[1]) rescue nil
+    next unless doc.is_a?(Hash)
+    scope = doc['scope'].to_s
+    tokens = scope.scan(/[a-z0-9][a-z0-9-]*/)
+    env_tokens = tokens & KNOWN_SCOPE_ENVS
+    proj_tokens = tokens - env_tokens
+    proj_ok = scope.include?('全部') || tokens.include?('all') || proj_tokens.include?(project_key)
+    env_ok = env.to_s.empty? || env_tokens.empty? || env_tokens.include?(env)
+    [path, doc] if proj_ok && env_ok
+  end.compact
+end
+
+def print_matching_playbooks(project_key, env)
+  matched = matching_playbooks(project_key, env)
+  return if matched.empty?
+  puts '关联 Playbook（执行前优先对照）:'
+  matched.each do |path, doc|
+    entries = doc['entries'].is_a?(Array) ? doc['entries'] : []
+    prefs = doc['preferred_paths'].is_a?(Array) ? doc['preferred_paths'] : []
+    blinds = doc['blind_spots'].is_a?(Array) ? doc['blind_spots'] : []
+    stale_ids = (entries + prefs + blinds).map do |it|
+      next unless it.is_a?(Hash)
+      d = parse_date(it['verified'])
+      "#{it['id']}(#{d})" if d && (Date.today - d).to_i > STALE_DAYS
+    end.compact
+    stale_tag = stale_ids.empty? ? '' : "；[待复核：#{stale_ids.join('、')} 已超 #{STALE_DAYS} 天未核实]"
+    puts "  - #{doc['key']}（#{path}）：高频条目 #{entries.size} 条#{stale_tag}"
+    prefs.each do |pr|
+      next unless pr.is_a?(Hash)
+      puts "    更优路径 [#{pr['id']}]：当「#{pr['trigger_fact']}」→ #{pr['preferred_path']}"
+    end
+    blinds.each do |bl|
+      next unless bl.is_a?(Hash)
+      puts "    已知盲区 [#{bl['id']}]：#{bl['problem']}（需：#{bl['needed_capability']}）"
+    end
+  end
+end
+
 def cmd_plan
   args = ARGV[4..-1] || []
   i = args.index('--env')
@@ -602,6 +662,7 @@ def cmd_plan
 
   puts "流程: #{flow_key}（#{flow['purpose']}）"
   puts "项目: #{project_key}    环境: #{env || '未指定'}"
+  print_matching_playbooks(project_key, env)
   puts '步骤:'
   questions = {} # 缺的原因 => 涉及的步骤号；同一个原因只问一次
   ask_kinds = []
@@ -638,7 +699,7 @@ def cmd_plan
       next
     end
     skey, oname = s['uses'].to_s.split('.', 2)
-    status, missing, ask, why = step_status(skey, oname, project_key, proj)
+    status, missing, ask, why = step_status(skey, oname, project_key, proj, env)
     op = operation_of(s['uses'].to_s)
     op = op[1] if op
     optional = op && (confirm?(op['optional']) || confirm?(s['optional']))

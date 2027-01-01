@@ -1,6 +1,10 @@
 # 注册表脚本共用的小函数：registry.rb 与 catalog.rb 都 require 这个文件
 require 'date'
 
+Encoding.default_external = Encoding::UTF_8
+Encoding.default_internal = Encoding::UTF_8
+ARGV.map! { |a| a.dup.force_encoding(Encoding::UTF_8) }
+
 # 输出一个标量：能安全地写成裸值就写裸值（和手写的文件一致），否则按 YAML 规则加引号
 def scalar(value)
   s = value.to_s
